@@ -63,6 +63,20 @@ extension PlaybackViewModel {
         if pos > 0.5, !(duration > 0 && pos >= duration - 1) { savedPositionToRestore = pos }
     }
 
+    /// The position to seek to now that the item is ready (consumed: later items start fresh).
+    /// A live stream has none: it joins at the live edge. A saved spot (from an earlier
+    /// visit) or the old item's time (a quality upgrade, a stall reload) means nothing in a
+    /// new live item's window and would start it behind live.
+    func takePositionToRestore() -> TimeInterval? {
+        defer { savedPositionToRestore = nil }
+        guard let position = savedPositionToRestore, position > 0 else { return nil }
+        guard !isLive else {
+            playerLog.notice("live — joining at the live edge instead of \(Int(position))s")
+            return nil
+        }
+        return position
+    }
+
     /// Calls `handlePlaybackEnd()` when `item` plays to its end.
     func observePlaybackEnd(of item: AVPlayerItem) {
         endObserverTask?.cancel()

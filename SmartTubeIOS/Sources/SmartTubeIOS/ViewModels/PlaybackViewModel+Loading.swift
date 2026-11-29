@@ -540,7 +540,7 @@ extension PlaybackViewModel {
             // any fetch so every playback path resumes — including the fallback chain that
             // tvOS (and the "no playable URLs" route) use, which never reach the primary path.
             // Always assigned so a previous video's unconsumed position can't leak in.
-            if let pos = await VideoStateStore.shared.state(for: video.id)?.position, pos > 5 {
+            if !video.isLive, let pos = await VideoStateStore.shared.state(for: video.id)?.position, pos > 5 {
                 savedPositionToRestore = pos
                 playerLog.notice("Restoring position \(Int(pos))s for \(video.id)")
             } else {
@@ -861,10 +861,7 @@ extension PlaybackViewModel {
                                 }
                             }
                         }
-                        if let pos = self.savedPositionToRestore, pos > 0 {
-                            self.savedPositionToRestore = nil
-                            self.seek(to: pos)
-                        }
+                        if let pos = self.takePositionToRestore() { self.seek(to: pos) }
                         // Load alternate audio renditions (dubbed / translated tracks).
                         self.loadAudioTracks(from: item)  // Dismiss the spinner: the first frame is ready to display.
                         // Previously this was done after player.rate was set, which

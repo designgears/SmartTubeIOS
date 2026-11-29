@@ -1339,10 +1339,7 @@ extension PlaybackViewModel {
                         }
                     }
                 }
-                if let pos = savedPositionToRestore, pos > 0 {
-                    savedPositionToRestore = nil
-                    seek(to: pos)
-                }
+                if let pos = takePositionToRestore() { seek(to: pos) }
                 loadAudioTracks(from: item)
                 needsQuickStartup = false
                 isLoading = false
@@ -1684,10 +1681,7 @@ extension PlaybackViewModel {
                             }
                         }
                     }
-                    if let pos = savedPositionToRestore, pos > 0 {
-                        savedPositionToRestore = nil
-                        seek(to: pos)
-                    }
+                    if let pos = takePositionToRestore() { seek(to: pos) }
                     loadAudioTracks(from: compositeItem)
                     needsQuickStartup = false
                     isLoading = false
