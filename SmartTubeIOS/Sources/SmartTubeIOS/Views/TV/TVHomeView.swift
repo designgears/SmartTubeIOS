@@ -155,18 +155,8 @@ struct TVHomeView: View {
             localProgress = fractions
             removedFromContinue = removed
         }
-        // Who's live, while Home is up: on arrival, after the player closes, and every few
-        // minutes (not during playback).
-        .task(id: TVLiveRefreshKey(token: auth.accessToken, playerOpen: navigator.nowPlaying != nil)) {
-            guard navigator.nowPlaying == nil else { return }
-            while !Task.isCancelled {
-                if isSignedIn, let token = auth.accessToken {
-                    await SubscriptionLiveStore.shared.refresh(api: api, token: token)
-                }
-                await ExternalLiveStore.shared.refresh(channels: ExternalFollowStore.shared.all)
-                try? await Task.sleep(for: Self.liveRefreshInterval)
-            }
-        }
+        // Who's live, while Home is up (not during playback).
+        .tvKeepsLiveCurrent()
         // Seed the playback session as soon as there is something to play, so the first
         // Play doesn't wait on the watch-page round-trip.
         .task(id: recommendedAll.first?.id) {
@@ -176,9 +166,6 @@ struct TVHomeView: View {
     }
 
     // MARK: Data
-
-    /// How often Live Now re-checks who's live while Home is up.
-    static let liveRefreshInterval: Duration = .seconds(180)
 
     private var isSignedIn: Bool { auth.isSignedIn && auth.accessToken != nil }
 
@@ -209,8 +196,11 @@ struct TVHomeView: View {
         // Followed Twitch and Kick channels need no YouTube account.
         let streaming = ExternalLiveStore.shared.videos
         guard isSignedIn else { return streaming }
-        let fromFeed = (subscriptionsSection?.videos ?? []).filter(\.isLive)
-        return (SubscriptionLiveStore.shared.videos + fromFeed + streaming)
+        // The Subscriptions shelf was loaded earlier: a stream there that has since ended
+        // isn't live any more.
+        let live = SubscriptionLiveStore.shared
+        let fromFeed = (subscriptionsSection?.videos ?? []).filter { $0.isLive && !LiveStatusStore.shared.hasEnded($0) }
+        return (live.videos + fromFeed + streaming)
             .filter { !($0.isShort && hideShorts) }.uniquedByID()
     }
 
@@ -290,11 +280,6 @@ struct TVHomeView: View {
 /// Identity of the history-derived state: the history list, and whether the player is open.
 private struct TVHistoryKey: Hashable {
     let ids: [String]
-    let playerOpen: Bool
-}
-
-private struct TVLiveRefreshKey: Hashable {
-    let token: String?
     let playerOpen: Bool
 }
 

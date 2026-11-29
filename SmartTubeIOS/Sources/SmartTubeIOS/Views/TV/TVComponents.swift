@@ -45,7 +45,9 @@ struct TVVideoThumbnail: View {
 
     /// Thumbnail candidates, best first. Shared with prefetching so cache keys match.
     static func urls(for video: Video) -> [URL] {
-        video.highResThumbnailFallbackURLs + [video.thumbnailURL].compactMap { $0 }
+        let urls = video.highResThumbnailFallbackURLs + [video.thumbnailURL].compactMap { $0 }
+        // A stream's preview is redrawn under the same address; don't keep the first one seen.
+        return video.isLive ? urls.map { LiveRefresh.freshPreview($0) } : urls
     }
 
     var body: some View {
@@ -66,19 +68,19 @@ struct TVVideoThumbnail: View {
                         }
                     }
                 }
-                // Rows mix YouTube, Twitch and Kick (Live Now, Subscriptions, Channels).
-                if video.isExternal {
-                    TVPlatformBadge(platform: video.platform)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                HStack {
+                HStack(spacing: 8) {
+                    // Rows mix YouTube, Twitch and Kick (Live Now, Subscriptions, Channels): a
+                    // stream's LIVE tag is followed by its service (YouTube too); a past Twitch
+                    // or Kick broadcast names its service alone.
                     if video.isLive {
                         TVBadge(
                             text: "LIVE", background: AppColor.live(video.platform),
                             foreground: AppColor.onLive(video.platform))
                     } else if video.isUpcoming {
                         TVBadge(text: "UPCOMING", background: .black.opacity(0.75))
+                    }
+                    if video.isLive || video.isExternal {
+                        TVServiceBadge(platform: video.platform)
                     }
                     Spacer()
                     if !video.isLive, video.duration != nil {
@@ -103,6 +105,21 @@ struct TVPlatformBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(AppColor.platform(platform), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// The service's name in its color on a dark tag, for a card's lower-left corner: beside a
+/// LIVE tag in the same color it stays a separate tag.
+struct TVServiceBadge: View {
+    let platform: StreamPlatform
+
+    var body: some View {
+        Text(platform.title)
+            .font(.caption2.weight(.heavy))
+            .foregroundStyle(AppColor.platform(platform))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
@@ -139,6 +156,8 @@ struct TVVideoCard: View {
     @State private var localProgress: Double?
 
     var body: some View {
+        // A stream the feed marked live that has since ended shows as a recording.
+        let video = LiveStatusStore.shared.current(self.video)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 18) {
                 TVVideoThumbnail(video: video, progress: localProgress, pointWidth: width)
@@ -157,6 +176,9 @@ struct TVVideoCard: View {
             guard navigator.nowPlaying == nil else { return }
             localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
         }
+        // A live card checks that it still is (see LiveStatusStore).
+        .task(id: video.id) { await LiveStatusStore.shared.show(self.video, api: api) }
+        .onDisappear { LiveStatusStore.shared.hide(self.video) }
     }
 
 }

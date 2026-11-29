@@ -62,9 +62,8 @@ struct TVStreamingView: View {
             }
             .padding(.bottom, 80)
         }
-        // Who's live: when the tab shows (at most every couple of minutes) and right after a
-        // follow or unfollow (coming back from a channel page doesn't show the tab again).
-        .task(id: follows.all.map(\.id)) { await live.refresh(channels: follows.all) }
+        // Who's live, kept current while the tab is up and right after a follow or unfollow.
+        .tvKeepsLiveCurrent(youTube: false)
     }
 }
 

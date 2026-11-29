@@ -13,4 +13,16 @@ extension InnerTubeAPI {
         let isUpcoming = videoDetails?["isUpcoming"] as? Bool ?? false
         return isLiveContent && length == 0 && !isUpcoming
     }
+
+    /// Whether the video is a stream that's on right now: a player read (iOS client, no
+    /// streams used), for a card a feed loaded earlier marked live.
+    public func fetchIsLiveNow(videoId: String) async throws -> Bool? {
+        var body = makeBody(client: iosClientContext)
+        body["videoId"] = videoId
+        body["racyCheckOk"] = true
+        body["contentCheckOk"] = true
+        let data = try await postPlayer(body: body)
+        guard let details = data["videoDetails"] as? [String: Any] else { return nil }
+        return Self.isLiveNow(details)
+    }
 }

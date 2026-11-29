@@ -110,6 +110,40 @@ struct ExternalLiveStoreTests {
         await store.refresh(channels: follows + [Channel(id: "twitch:b", title: "B")])
         #expect(calls.twitch.count == 3)
     }
+
+    @Test func aFailedLookupKeepsThatChannelsStream() async {
+        struct Offline: Error {}
+        final class Answers: @unchecked Sendable {
+            let lock = NSLock()
+            var failing = false
+            var isFailing: Bool { lock.withLock { failing } }
+        }
+        let answers = Answers()
+        var clock = Date(timeIntervalSince1970: 0)
+        let store = ExternalLiveStore(
+            sources: .init(
+                twitch: { _ in
+                    if answers.isFailing { throw Offline() }
+                    return [liveVideo("twitch:live:t1", channel: "twitch:t1", viewers: 5)]
+                },
+                kick: { slug in
+                    if answers.isFailing, slug == "k1" { throw Offline() }
+                    // k2 has gone offline by the second read.
+                    if slug == "k2", answers.isFailing { return nil }
+                    return liveVideo("kick:live:\(slug)", channel: "kick:\(slug)", viewers: 1)
+                }), now: { clock })
+        let follows = [
+            Channel(id: "twitch:t1", title: "T"), Channel(id: "kick:k1", title: "K1"),
+            Channel(id: "kick:k2", title: "K2"),
+        ]
+        await store.refresh(channels: follows)
+        #expect(Set(store.videos.map(\.id)) == ["twitch:live:t1", "kick:live:k1", "kick:live:k2"])
+        answers.lock.withLock { answers.failing = true }
+        clock += ExternalLiveStore.freshness + 1
+        await store.refresh(channels: follows)
+        // Failed lookups keep their streams; the one that answered "offline" goes.
+        #expect(Set(store.videos.map(\.id)) == ["twitch:live:t1", "kick:live:k1"])
+    }
 }
 
 // MARK: - ExternalFeedStore

@@ -17,10 +17,13 @@ public final class SubscriptionLiveStore {
     /// Feed pages read per refresh.
     nonisolated static let pages = 3
     /// A refresh this soon after the last one is skipped.
-    static let freshness: TimeInterval = 120
+    static let freshness = LiveRefresh.freshness
 
     /// The live streams, in feed order.
     public private(set) var videos: [Video] = []
+    /// Videos the last read saw in those pages that aren't live: a feed loaded earlier may
+    /// still mark one live after its stream ended (see `hasEnded`).
+    private var notLive: Set<String> = []
     private var slot: String?
     private var lastRefresh: Date?
     /// The read under way. The store owns it, so a screen that stops waiting (its task
@@ -43,6 +46,7 @@ public final class SubscriptionLiveStore {
         if slot != current {
             slot = current
             videos = []
+            notLive = []
             lastRefresh = nil
         }
         if let running {
@@ -59,17 +63,25 @@ public final class SubscriptionLiveStore {
     private func read(api: any InnerTubeAPIProtocol, token: String, slot: String) async {
         await api.setAuthToken(token)
         // The profile's other YouTube accounts' streams join the main one's.
-        async let companions = CompanionAccounts.shared.each { try await Self.liveStreams(api: $0) ?? [] }
-        guard let main = await Self.liveStreams(api: api) else { return }
+        async let companions = CompanionAccounts.shared.each { try await Self.feedPages(api: $0) ?? [] }
+        guard let main = await Self.feedPages(api: api) else { return }
         let found = main + (await companions).flatMap { $0 }
         guard Self.liveSlot == slot else { return }
         lastRefresh = now()
         var seen = Set<String>()
-        videos = found.filter { seen.insert($0.id).inserted }
+        videos = found.filter { $0.isLive && seen.insert($0.id).inserted }
+        notLive = Set(found.filter { !$0.isLive }.map(\.id)).subtracting(seen)
     }
 
-    /// The live tiles of the first `pages` feed pages; nil when the first page fails.
-    nonisolated private static func liveStreams(api: any InnerTubeAPIProtocol) async -> [Video]? {
+    /// Whether the feed's tile `video`, marked live, is a stream that has since ended: the
+    /// last read found it in the feed no longer live. A tile past the pages read is
+    /// never counted as ended.
+    public func hasEnded(_ video: Video) -> Bool {
+        video.isLive && notLive.contains(video.id)
+    }
+
+    /// Every tile of the first `pages` feed pages; nil when the first page fails.
+    nonisolated private static func feedPages(api: any InnerTubeAPIProtocol) async -> [Video]? {
         var found: [Video] = []
         var pageToken: String?
         for page in 0..<pages {
@@ -77,7 +89,7 @@ public final class SubscriptionLiveStore {
                 if page == 0 { return nil }
                 break
             }
-            found += group.videos.filter(\.isLive)
+            found += group.videos
             guard let next = group.nextPageToken, !group.videos.isEmpty else { break }
             pageToken = next
         }

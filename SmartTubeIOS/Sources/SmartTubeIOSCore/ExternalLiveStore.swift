@@ -13,21 +13,30 @@ public final class ExternalLiveStore {
 
     /// How the live streams are looked up; replaced in tests.
     public struct Sources: Sendable {
-        /// Live streams of these Twitch logins (one lookup for up to 100).
-        public var twitch: @Sendable ([String]) async -> [Video]
-        /// The Kick channel's live stream, nil when offline.
-        public var kick: @Sendable (String) async -> Video?
+        /// Live streams of these Twitch logins (one lookup for up to 100). Throws when the
+        /// lookup fails, so what's shown isn't mistaken for "nobody's live".
+        public var twitch: @Sendable ([String]) async throws -> [Video]
+        /// The Kick channel's live stream, nil when offline; throws when the lookup fails.
+        public var kick: @Sendable (String) async throws -> Video?
+
+        public init(
+            twitch: @escaping @Sendable ([String]) async throws -> [Video],
+            kick: @escaping @Sendable (String) async throws -> Video?
+        ) {
+            self.twitch = twitch
+            self.kick = kick
+        }
 
         public static let live = Sources(
             twitch: { logins in
                 guard !logins.isEmpty else { return [] }
-                return ((try? await TwitchClient.shared.channels(logins: logins)) ?? []).compactMap(\.live)
+                return try await TwitchClient.shared.channels(logins: logins).compactMap(\.live)
             },
-            kick: { slug in try? await KickClient.shared.livestream(slug: slug) }
+            kick: { slug in try await KickClient.shared.livestream(slug: slug) }
         )
     }
 
-    static let freshness: TimeInterval = 120
+    static let freshness = LiveRefresh.freshness
 
     public private(set) var videos: [Video] = []
     @ObservationIgnored private let sources: Sources
@@ -91,9 +100,12 @@ public final class ExternalLiveStore {
             return parsed.key
         }
         let sources = sources
-        async let twitch = sources.twitch(logins)
+        // A lookup that fails keeps that channel's last answer until the next read, rather
+        // than dropping a stream that's still on.
+        let previous = videos
+        async let twitch = Self.twitchLive(logins, sources: sources, previous: previous)
         let kick = await withTaskGroup(of: Video?.self) { group in
-            for slug in slugs { group.addTask { await sources.kick(slug) } }
+            for slug in slugs { group.addTask { await Self.kickLive(slug, sources: sources, previous: previous) } }
             var found: [Video] = []
             for await video in group { if let video { found.append(video) } }
             return found
@@ -112,5 +124,20 @@ public final class ExternalLiveStore {
                 return video
             }
             .sorted { ($0.viewCount ?? 0) > ($1.viewCount ?? 0) }
+    }
+
+    nonisolated private static func twitchLive(_ logins: [String], sources: Sources, previous: [Video]) async -> [Video]
+    {
+        do { return try await sources.twitch(logins) } catch {
+            let failed = Set(logins.map { ExternalID.channel(.twitch, $0) })
+            return previous.filter { $0.channelId.map(failed.contains) ?? false }
+        }
+    }
+
+    nonisolated private static func kickLive(_ slug: String, sources: Sources, previous: [Video]) async -> Video? {
+        do { return try await sources.kick(slug) } catch {
+            let channelId = ExternalID.channel(.kick, slug)
+            return previous.first { $0.channelId == channelId }
+        }
     }
 }

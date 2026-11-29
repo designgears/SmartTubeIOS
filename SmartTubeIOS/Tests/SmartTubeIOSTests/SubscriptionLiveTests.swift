@@ -57,6 +57,113 @@ struct SubscriptionLiveStoreTests {
         await store.refresh(api: mock, token: "token")
         #expect(store.videos.map(\.id) == ["live1"])
     }
+
+    @Test func aStreamThatEndedIsNoLongerLive() async {
+        let mock = MockInnerTubeAPI()
+        // The feed now lists the finished stream as a recording.
+        mock.subscriptionsResult = VideoGroup(
+            title: "Subs",
+            videos: [video("ended", channel: "A", live: false), video("live2", channel: "B", live: true)])
+        let store = SubscriptionLiveStore()
+        await store.refresh(api: mock, token: "token")
+        // A Subscriptions page loaded earlier still marks it live.
+        #expect(store.hasEnded(video("ended", channel: "A", live: true)))
+        #expect(!store.hasEnded(video("live2", channel: "B", live: true)))
+        // Past the pages read: unknown, so it stays.
+        #expect(!store.hasEnded(video("deep", channel: "C", live: true)))
+    }
+}
+
+// MARK: - LiveStatusStore
+
+@MainActor
+@Suite("LiveStatusStore — LIVE tags on cards stay true")
+struct LiveStatusStoreTests {
+    private func live(_ id: String) -> Video {
+        Video(id: id, title: id, channelTitle: "C", viewCount: 6900, isLive: true)
+    }
+
+    private func checks(_ mock: MockInnerTubeAPI) -> [String] {
+        mock.calls.filter { $0.method == "fetchIsLiveNow" }.flatMap(\.args).sorted()
+    }
+
+    @Test func anEndedStreamShowsAsARecording() async {
+        let mock = MockInnerTubeAPI()
+        mock.liveNowResults = ["old": false, "on": true]
+        let store = LiveStatusStore(subscriptions: SubscriptionLiveStore())
+        await store.show(live("old"), api: mock)
+        await store.show(live("on"), api: mock)
+        await store.show(live("unknown"), api: mock)  // no answer: the feed's word stands
+        #expect(store.hasEnded(live("old")) && !store.hasEnded(live("on")) && !store.hasEnded(live("unknown")))
+        let shown = store.current(live("old"))
+        #expect(!shown.isLive && shown.viewCount == nil)
+        #expect(store.current(live("on")).isLive)
+    }
+
+    @Test func rechecksOnlyCardsOnScreenAndNotTooOften() async {
+        let mock = MockInnerTubeAPI()
+        mock.liveNowResults = ["a": true, "b": true]
+        var clock = Date(timeIntervalSince1970: 0)
+        let store = LiveStatusStore(subscriptions: SubscriptionLiveStore(), now: { clock })
+        await store.show(live("a"), api: mock)
+        await store.show(live("b"), api: mock)
+        await store.recheck(api: mock)
+        #expect(checks(mock) == ["a", "b"])  // just checked
+        store.hide(live("b"))
+        clock += LiveRefresh.freshness
+        await store.recheck(api: mock)
+        #expect(checks(mock) == ["a", "a", "b"])  // b left the screen
+        // An ended stream isn't asked about again.
+        mock.liveNowResults["a"] = false
+        clock += LiveRefresh.freshness
+        await store.recheck(api: mock)
+        clock += LiveRefresh.freshness
+        await store.recheck(api: mock)
+        await store.show(live("a"), api: mock)
+        #expect(checks(mock) == ["a", "a", "a", "b"])
+    }
+
+    @Test func trustsTheSubscriptionFeedsLatestRead() async {
+        let mock = MockInnerTubeAPI()
+        mock.subscriptionsResult = VideoGroup(
+            title: "Subs",
+            videos: [
+                Video(id: "on", title: "on", channelTitle: "A", isLive: true),
+                Video(id: "over", title: "over", channelTitle: "B", isLive: false),
+            ])
+        let subscriptions = SubscriptionLiveStore()
+        await subscriptions.refresh(api: mock, token: "token")
+        let store = LiveStatusStore(subscriptions: subscriptions)
+        await store.show(live("on"), api: mock)
+        #expect(checks(mock).isEmpty)  // seen live just now
+        #expect(store.hasEnded(live("over")))  // the feed lists it as a recording
+    }
+
+    @Test func twitchAndKickCardsAreNotChecked() async {
+        let mock = MockInnerTubeAPI()
+        let store = LiveStatusStore(subscriptions: SubscriptionLiveStore())
+        await store.show(Video(id: "twitch:live:x", title: "x", channelTitle: "X", isLive: true), api: mock)
+        #expect(checks(mock).isEmpty)
+    }
+}
+
+// MARK: - LiveRefresh
+
+@Suite("LiveRefresh — live previews re-read")
+struct LiveRefreshTests {
+    @Test func previewAddressChangesEachInterval() throws {
+        let url = try #require(URL(string: "https://cdn.example/live_user_a-640x360.jpg?x=1"))
+        let start = Date(timeIntervalSince1970: 6000)
+        let seconds = TimeInterval(LiveRefresh.interval.components.seconds)
+        let first = LiveRefresh.freshPreview(url, at: start)
+        #expect(first == LiveRefresh.freshPreview(url, at: start + seconds / 2))  // cache keys hold
+        #expect(first != LiveRefresh.freshPreview(url, at: start + seconds))
+        #expect(first.query?.contains("x=1") == true)
+        // Re-stamping replaces the slot rather than adding another.
+        let restamped = LiveRefresh.freshPreview(first, at: start + seconds)
+        #expect(restamped.query?.components(separatedBy: "live_slot").count == 2)
+        #expect(LiveRefresh.freshness < TimeInterval(LiveRefresh.interval.components.seconds))
+    }
 }
 
 // MARK: - ChannelSort

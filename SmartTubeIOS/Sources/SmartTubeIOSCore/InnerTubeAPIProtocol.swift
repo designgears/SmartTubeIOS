@@ -41,6 +41,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchChannelShorts(channelId: String, continuationToken: String?) async throws -> VideoGroup
     /// The streams the channel is live with right now (from its Live tab).
     func fetchChannelLive(channelId: String) async throws -> [Video]
+    /// Whether the video is live right now; nil when the answer doesn't say.
+    func fetchIsLiveNow(videoId: String) async throws -> Bool?
 
     // MARK: Search
     func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup
@@ -72,6 +74,9 @@ public extension InnerTubeAPIProtocol {
 
     /// Fakes that never stream: nothing live.
     func fetchChannelLive(channelId: String) throws -> [Video] { [] }
+
+    /// Fakes that don't know: no answer, so a card keeps what its feed said.
+    func fetchIsLiveNow(videoId: String) throws -> Bool? { nil }
 
     /// Fetches the flat recommended home feed from the first page.
     func fetchHome() async throws -> VideoGroup {

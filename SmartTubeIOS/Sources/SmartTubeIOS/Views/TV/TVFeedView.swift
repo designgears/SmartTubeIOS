@@ -53,14 +53,13 @@ struct TVFeedView: View {
             if vm == nil { vm = BrowseViewModel(api: api, initialSection: section) }
             if let vm { await tvStartBrowse(vm, section: section, token: token) }
         }
-        // Subscriptions blend in the profile's Twitch and Kick follows: who's live, and their
-        // latest past broadcasts.
+        // Subscriptions blend in the profile's Twitch and Kick follows' latest past broadcasts.
         .task(id: type == .subscriptions ? follows.all.map(\.id) : []) {
             guard type == .subscriptions, !follows.all.isEmpty else { return }
-            async let live: Void = externalLive.refresh(channels: follows.all)
             await externalFeed.refresh(channels: follows.all)
-            await live
         }
+        // And lead with who's live on every service, kept current while the page is up.
+        .modifier(TVSubscriptionsLive(enabled: type == .subscriptions))
     }
 
     @ViewBuilder private var content: some View {
@@ -119,9 +118,14 @@ struct TVFeedView: View {
         var feed = (vm?.videoGroups.flatMap(\.videos) ?? []).uniquedByID()
         if type == .subscriptions {
             let isComplete = vm.map { !$0.isLoading && $0.videoGroups.last?.nextPageToken == nil } ?? false
+            // Streams found by the live stores lead (their copies are the freshest); a feed
+            // tile still marked live for a stream that has since ended joins the recordings.
+            let status = LiveStatusStore.shared
             feed =
-                externalLive.videos
-                + ExternalFeedStore.blended(feed, with: externalFeed.videos, feedIsComplete: isComplete)
+                SubscriptionLiveStore.shared.videos + externalLive.videos
+                + ExternalFeedStore.blended(
+                    feed.map(status.current), with: externalFeed.videos, feedIsComplete: isComplete)
+            feed = feed.uniquedByID()
         }
         let all = feed.hidingWatched(in: type, settings: store.settings)
         guard store.settings.hideShorts, type != .shorts else { return all }
@@ -267,11 +271,8 @@ struct TVChannelsView: View {
             if vm == nil { vm = BrowseViewModel(api: api, initialSection: section) }
             if let vm { await tvStartBrowse(vm, section: section, token: token) }
         }
-        // Who's live, each time the page shows (at most every couple of minutes).
-        .task(id: auth.accessToken) {
-            if auth.isSignedIn, let token = auth.accessToken { await live.refresh(api: api, token: token) }
-        }
-        .task(id: follows.all.map(\.id)) { await externalLive.refresh(channels: follows.all) }
+        // Who's live, kept current while the page is up.
+        .tvKeepsLiveCurrent()
     }
 
     private var sortMenu: some View {
@@ -289,6 +290,21 @@ struct TVChannelsView: View {
         }
         .padding(.horizontal, TVLayout.pageInset)
         .focusSection()
+    }
+}
+// MARK: - Subscriptions' live shelf
+
+/// `tvKeepsLiveCurrent` on the Subscriptions page only (the same view shows History, Watch
+/// Later and the rest).
+private struct TVSubscriptionsLive: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.tvKeepsLiveCurrent()
+        } else {
+            content
+        }
     }
 }
 #endif

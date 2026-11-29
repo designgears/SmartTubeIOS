@@ -220,6 +220,18 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "sendFeedbackForVideo", args: [videoId, iconType]))
         if let e = errorToThrow { throw e }
     }
+
+    // MARK: - Live checks
+
+    /// `fetchIsLiveNow` answers by video id; missing ids answer nil (unknown).
+    var liveNowResults: [String: Bool] = [:]
+
+    func fetchIsLiveNow(videoId: String) throws -> Bool? {
+        calls.append(Call(method: "fetchIsLiveNow", args: [videoId]))
+        if let error = errorToThrow { throw error }
+        return liveNowResults[videoId]
+    }
+
 }
 
 // MARK: - Helpers
