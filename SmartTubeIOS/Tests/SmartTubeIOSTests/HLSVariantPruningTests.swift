@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import SmartTubeIOSCore
@@ -47,5 +48,24 @@ struct HLSVariantPruningTests {
 
     @Test func nothingUnavailableLeavesThePlaylistAsIs() {
         #expect(removingHLSPlaylists([], from: multivariant) == multivariant)
+    }
+}
+
+@Suite("HLS proxy — playlists kept from the master check")
+struct HLSCheckedPlaylistTests {
+    private let live = Data("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:2858199\n#EXTINF:5.0,\nseg.ts\n".utf8)
+    private let video = Data("#EXTM3U\n#EXTINF:5.0,\nseg.ts\n#EXT-X-ENDLIST\n".utf8)
+    private let checked = Date(timeIntervalSince1970: 1000)
+
+    /// Seen on a live stream: a variant AVPlayer switched to 85 s in got the window from
+    /// when the stream opened, and its video started 85 s behind the audio.
+    @Test func aLiveCopyServesOnlyTheStartUpRequests() {
+        #expect(hlsCheckedPlaylistIsServable(live, fetchedAt: checked, now: checked + 0.5))
+        #expect(!hlsCheckedPlaylistIsServable(live, fetchedAt: checked, now: checked + hlsLivePlaylistCopyLifetime))
+        #expect(!hlsCheckedPlaylistIsServable(live, fetchedAt: checked, now: checked + 85))
+    }
+
+    @Test func aFinishedPlaylistStaysGood() {
+        #expect(hlsCheckedPlaylistIsServable(video, fetchedAt: checked, now: checked + 600))
     }
 }

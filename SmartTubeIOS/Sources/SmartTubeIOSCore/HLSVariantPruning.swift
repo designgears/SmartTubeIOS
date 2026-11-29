@@ -129,3 +129,20 @@ private func hlsAttribute(_ name: String, in line: String) -> String? {
     guard let equals = match.firstIndex(of: "=") else { return nil }
     return String(match[match.index(after: equals)...]).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
 }
+
+// MARK: - Playlists kept from the check
+
+/// Whether a media playlist kept from the master check may still answer AVPlayer's own
+/// request for it. A finished playlist (`#EXT-X-ENDLIST`: a video, an ended stream) doesn't
+/// change, so it always may. A live one is a snapshot of a moving window: AVPlayer asks for
+/// most variants only when it switches to them, maybe minutes in, and handed the window from
+/// when the stream opened it starts that variant's video back there while the audio
+/// rendition plays on live. So a live copy only serves AVPlayer's first requests.
+public func hlsCheckedPlaylistIsServable(_ playlist: Data, fetchedAt: Date, now: Date = Date()) -> Bool {
+    let isFinished = String(bytes: playlist, encoding: .utf8)?.contains("#EXT-X-ENDLIST") ?? false
+    return isFinished || now.timeIntervalSince(fetchedAt) < hlsLivePlaylistCopyLifetime
+}
+
+/// How long a live playlist kept from the master check stays good: long enough for the
+/// start-up requests that follow the master, well under one segment.
+public let hlsLivePlaylistCopyLifetime: TimeInterval = 2

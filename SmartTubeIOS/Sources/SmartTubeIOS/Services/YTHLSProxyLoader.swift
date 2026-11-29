@@ -33,6 +33,13 @@ extension URL {
 
 // MARK: - YTHLSProxyLoader
 
+/// A media playlist fetched while checking a master, kept to answer AVPlayer's request for it.
+private struct CheckedPlaylist {
+    let data: Data
+    let response: HTTPURLResponse
+    let fetchedAt: Date
+}
+
 /// `AVAssetResourceLoaderDelegate` that forwards every HLS request through
 /// `URLSession.shared` with a desktop-Safari User-Agent header.
 /// Holds a strong reference to itself via the asset to keep it alive.
@@ -69,8 +76,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     let solvesNChallenges: Bool
     private let lock = NSLock()
     private var activeTasks: [ObjectIdentifier: URLSessionDataTask] = [:]
-    /// Media playlists fetched while checking a master, by URL; each is served once.
-    private var prefetched: [String: (data: Data, response: HTTPURLResponse)] = [:]
+    /// Media playlists fetched while checking a master, by URL, with when; each is served
+    /// once, and a live one only while it's fresh (`hlsCheckedPlaylistIsServable`).
+    private var prefetched: [String: CheckedPlaylist] = [:]
 
     init(
         ua: String, nSolver: (unsolved: String, solved: String)? = nil,
@@ -285,12 +293,17 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             proxyLog.notice("[HLSProxy] playlist check: HTTP \(http.statusCode) — \(url.absoluteString.prefix(160))")
             return .unavailable
         }
-        lock.withLock { prefetched[url.absoluteString] = (data, http) }
+        lock.withLock {
+            prefetched[url.absoluteString] = CheckedPlaylist(data: data, response: http, fetchedAt: Date())
+        }
         return .available
     }
 
-    private func takePrefetched(_ url: URL) -> (data: Data, response: HTTPURLResponse)? {
-        lock.withLock { prefetched.removeValue(forKey: url.absoluteString) }
+    private func takePrefetched(_ url: URL) -> CheckedPlaylist? {
+        guard let copy = lock.withLock({ prefetched.removeValue(forKey: url.absoluteString) }),
+            hlsCheckedPlaylistIsServable(copy.data, fetchedAt: copy.fetchedAt)
+        else { return nil }  // a live copy gone stale is fetched again
+        return copy
     }
 
     /// Rewrites playlists (proxy scheme, filters, pot=) and answers the loading request.
