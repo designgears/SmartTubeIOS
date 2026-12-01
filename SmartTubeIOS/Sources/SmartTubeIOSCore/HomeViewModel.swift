@@ -582,3 +582,52 @@ public final class HomeViewModel {
         }
     }
 }
+
+// MARK: - Refreshing in place
+
+extension HomeViewModel {
+    /// One shelf's re-read.
+    private struct FreshShelf: Sendable {
+        let sectionId: String
+        let videos: [Video]
+        let nextPageToken: String?
+    }
+
+    /// Re-reads every shelf and Shorts while the current ones stay on screen (unlike `load()`,
+    /// which empties them first): the app back from sleep. A shelf whose fetch comes back
+    /// empty keeps what it had. Does nothing while a load is under way.
+    public func refreshInPlace() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        let api = self.api
+        async let fetchedShorts = HomeViewModel.fetchShortsVideos(api: api)
+        let fresh = await withTaskGroup(of: FreshShelf.self) { group in
+            for state in sections {
+                let (sectionId, type) = (state.id, state.section.type)
+                group.addTask {
+                    let (videos, token) = await HomeViewModel.fetchVideos(type: type, api: api)
+                    return FreshShelf(sectionId: sectionId, videos: videos, nextPageToken: token)
+                }
+            }
+            var fresh: [FreshShelf] = []
+            for await answer in group { fresh.append(answer) }
+            return fresh
+        }
+        let shorts = await fetchedShorts
+        guard !Task.isCancelled else { return }
+        for shelf in fresh where !shelf.videos.isEmpty {
+            guard let idx = sections.firstIndex(where: { $0.id == shelf.sectionId }) else { continue }
+            sections[idx].videos = shelf.videos
+            sections[idx].nextPageToken = shelf.nextPageToken
+            sections[idx].hasFailed = false
+        }
+        rebuildMergedVideos()
+        if !shorts.0.isEmpty {
+            shortsVideos = shorts.0
+            shortsNextPageToken = shorts.1
+        }
+        loadedAt = Date()
+        homeLog.notice("refreshInPlace: \(self.mergedVideos.count) videos, \(self.shortsVideos.count) shorts")
+    }
+}

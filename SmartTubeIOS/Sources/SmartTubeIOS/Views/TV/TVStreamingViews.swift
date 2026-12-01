@@ -9,6 +9,8 @@ struct TVStreamingView: View {
     let platform: StreamPlatform
 
     @Environment(TVNavigator.self) private var navigator
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(AuthService.self) private var auth
     private var follows: ExternalFollowStore { .shared }
     private var live: ExternalLiveStore { .shared }
 
@@ -64,6 +66,7 @@ struct TVStreamingView: View {
         }
         // Who's live, kept current while the tab is up and right after a follow or unfollow.
         .tvKeepsLiveCurrent(youTube: false)
+        .tvRefreshesOnWake { await tvRefreshWhoIsLive(api: api, auth: auth, youTube: false) }
     }
 }
 

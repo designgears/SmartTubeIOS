@@ -40,17 +40,24 @@ private struct TVLiveRefreshModifier: ViewModifier {
         ) {
             guard navigator.nowPlaying == nil, scenePhase == .active else { return }
             while !Task.isCancelled {
-                let channels = follows.all
-                async let streaming: Void = ExternalLiveStore.shared.refresh(channels: channels)
-                if youTube, auth.isSignedIn, let token = auth.accessToken {
-                    await SubscriptionLiveStore.shared.refresh(api: api, token: token)
-                }
-                await streaming
-                // Live cards from other feeds (Recommended, a channel's page) on screen.
-                await LiveStatusStore.shared.recheck(api: api)
+                await tvRefreshWhoIsLive(api: api, auth: auth, youTube: youTube)
                 try? await Task.sleep(for: LiveRefresh.interval)
             }
         }
     }
+}
+
+/// One re-check of who's live: the followed Twitch and Kick channels, the subscribed
+/// YouTube channels (`youTube`, signed in), then the live cards from other feeds on screen
+/// (Recommended, a channel's page). Each store skips a read it made moments ago.
+@MainActor
+func tvRefreshWhoIsLive(api: any InnerTubeAPIProtocol, auth: AuthService, youTube: Bool = true) async {
+    let channels = ExternalFollowStore.shared.all
+    async let streaming: Void = ExternalLiveStore.shared.refresh(channels: channels)
+    if youTube, auth.isSignedIn, let token = auth.accessToken {
+        await SubscriptionLiveStore.shared.refresh(api: api, token: token)
+    }
+    await streaming
+    await LiveStatusStore.shared.recheck(api: api)
 }
 #endif

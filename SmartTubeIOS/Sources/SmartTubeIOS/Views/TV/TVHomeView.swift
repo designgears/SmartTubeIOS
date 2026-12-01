@@ -122,6 +122,8 @@ struct TVHomeView: View {
         .ignoresSafeArea(edges: showsHero ? .top : [])
         .focusScope(focusNamespace)
         .task(id: auth.accessToken) { await start() }
+        // Back from sleep: every shelf re-reads in place, and who's live.
+        .tvRefreshesOnWake { await refreshAfterWake() }
         // After the player closes: refresh history and the local positions so Continue
         // Watching and the progress bars reflect what was just watched.
         .task(id: navigator.nowPlaying == nil) {
@@ -252,6 +254,19 @@ struct TVHomeView: View {
         } else if let vm = popularVM, let last = vm.videoGroups.last?.videos.last {
             vm.loadMoreIfNeeded(lastVideo: last)
         }
+    }
+
+    /// The feeds re-read with what's shown kept until the new lists arrive.
+    private func refreshAfterWake() async {
+        async let live: Void = tvRefreshWhoIsLive(api: api, auth: auth)
+        if isSignedIn {
+            await homeVM?.refreshInPlace()
+            WatchedHistorySync.shared.syncIfDue(api: api)
+        } else {
+            await popularVM?.refreshInPlaceAndWait()
+        }
+        await historyVM?.refreshInPlaceAndWait()
+        await live
     }
 
     private func start() async {
@@ -397,6 +412,7 @@ struct TVSectionShelf: View {
             vm = model
             model.reload(section: section)
         }
+        .tvRefreshesOnWake { await vm?.refreshInPlaceAndWait() }
     }
 }
 #endif

@@ -12,6 +12,7 @@ struct TVRootView: View {
     /// Bumped when the active account changes; rebuilds every tab so pages reload the
     /// new account's feeds and on-device data (progress bars, history, queue…).
     @State private var accountGeneration = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -23,6 +24,16 @@ struct TVRootView: View {
             }
         }
         .id(accountGeneration)
+        // Pages re-read after the app comes back from sleep (`tvRefreshesOnWake`); the tag
+        // shows while they do.
+        .overlay(alignment: .topTrailing) { TVUpdatingTag() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                WakeRefresh.shared.cameBack()
+            } else {
+                WakeRefresh.shared.wentAway()
+            }
+        }
         .environment(navigator)
         .fullScreenCover(item: $navigator.nowPlaying) { request in
             TVPlayerScreen(video: request.video)

@@ -60,6 +60,19 @@ struct TVFeedView: View {
         }
         // And lead with who's live on every service, kept current while the page is up.
         .modifier(TVSubscriptionsLive(enabled: type == .subscriptions))
+        // Back from sleep: the feed re-reads in place (and on Subscriptions, who's live and
+        // the Twitch and Kick broadcasts).
+        .tvRefreshesOnWake {
+            guard type == .subscriptions else {
+                await vm?.refreshInPlaceAndWait()
+                return
+            }
+            async let live: Void = tvRefreshWhoIsLive(api: api, auth: auth)
+            async let broadcasts: Void = externalFeed.refresh(channels: follows.all)
+            await vm?.refreshInPlaceAndWait()
+            await live
+            await broadcasts
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -273,6 +286,12 @@ struct TVChannelsView: View {
         }
         // Who's live, kept current while the page is up.
         .tvKeepsLiveCurrent()
+        // Back from sleep: the channel list re-reads in place, and who's live.
+        .tvRefreshesOnWake {
+            async let live: Void = tvRefreshWhoIsLive(api: api, auth: auth)
+            await vm?.refreshInPlaceAndWait()
+            await live
+        }
     }
 
     private var sortMenu: some View {

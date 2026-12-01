@@ -1,5 +1,8 @@
 /// Accessibility identifiers, for UI tests. One definition each (AGENTS.md); add new ones here.
 enum AccessibilityID {
+    /// The tag shown while pages re-read after the app comes back from sleep.
+    static let updatingTag = "app.updatingTag"
+
     enum Channels {
         static let sortMenu = "channels.sortMenu"
     }
