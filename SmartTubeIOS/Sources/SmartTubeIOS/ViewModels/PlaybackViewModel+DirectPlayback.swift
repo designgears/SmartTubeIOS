@@ -161,7 +161,7 @@ extension PlaybackViewModel {
             guard !Task.isCancelled, currentVideo?.id == video.id else { return }
             playerLog.notice("[external] \(video.platform.rawValue) \(video.isLive ? "live" : "VOD") \(video.id)")
             startDirectPlayback(
-                AVPlayerItem(url: url), video: video, label: video.platform.rawValue,
+                externalItem(url, video: video), video: video, label: video.platform.rawValue,
                 resumeAt: (saved ?? 0) > 5 ? saved : nil)
         } catch {
             guard !Task.isCancelled, currentVideo?.id == video.id else { return }
@@ -169,5 +169,16 @@ extension PlaybackViewModel {
             self.error = error
             isLoading = false
         }
+    }
+
+    /// A Kick live stream plays its segments still being encoded (`LowLatencyHLSLoader`),
+    /// about 8 s closer to live; anything else plays its URL as it is.
+    private func externalItem(_ url: URL, video: Video) -> AVPlayerItem {
+        lowLatencyLoader = nil
+        guard video.platform == .kick, video.isLive else { return AVPlayerItem(url: url) }
+        let loader = LowLatencyHLSLoader(userAgent: KickClient.userAgent)
+        guard let asset = loader.asset(for: url) else { return AVPlayerItem(url: url) }
+        lowLatencyLoader = loader
+        return AVPlayerItem(asset: asset)
     }
 }

@@ -19,7 +19,7 @@ public actor KickClient {
     public static let shared = KickClient()
 
     static let base = "https://kick.com/api"
-    static let userAgent =
+    public static let userAgent =
         "Mozilla/5.0 (AppleTV; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)"
 
     private let session: URLSession

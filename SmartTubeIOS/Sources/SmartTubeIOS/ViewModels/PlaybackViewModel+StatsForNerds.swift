@@ -108,7 +108,8 @@ extension PlaybackViewModel {
                 let path = components.isEmpty ? "" : "/" + components.joined(separator: "/")
                 return host + path
             } ?? "—",
-            streamType: lastSuccessfulStreamType
+            streamType: lastSuccessfulStreamType,
+            liveDelay: liveDelaySummary
         )
     }
 
@@ -166,6 +167,8 @@ public struct StatsForNerdsSnapshot: Sendable {
     public var streamURL: String
     /// Which loading path produced the current stream (e.g. "primaryHLS", "webView/HLS").
     public var streamType: String
+    /// How far a live stream plays behind the live edge (and behind real time); empty for videos.
+    public var liveDelay: String = ""
 
     public static let empty = StatsForNerdsSnapshot(
         videoId: "",

@@ -34,6 +34,8 @@ public final class SettingsStore {
     /// PlayerRouter (the only reader) is `#if os(iOS)`.
     public var useTOSPlayerOnIOS: Bool = true
 
+    private static let liveDelayArgument = "--uitesting-live-delay="
+
     private static let key = AccountScope.settingsKey
 
     public init() {
@@ -60,6 +62,12 @@ public final class SettingsStore {
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting-hide-home-hero") {
             self.settings.showHomeHero = false
+        }
+        // `--uitesting-live-delay=<seconds>` (one of LiveDelay's values; -1 is Automatic).
+        if let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(Self.liveDelayArgument) }),
+            let delay = Int(arg.dropFirst(Self.liveDelayArgument.count)).flatMap(LiveDelay.init(rawValue:))
+        {
+            self.settings.liveDelay = delay
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting-enable-tos-player-on-ios") {
             self.useTOSPlayerOnIOS = true

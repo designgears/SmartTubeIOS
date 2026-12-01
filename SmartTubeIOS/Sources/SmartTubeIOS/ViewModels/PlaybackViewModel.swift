@@ -389,6 +389,12 @@ public final class PlaybackViewModel {
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
     /// Position to seek to once the AVPlayerItem is ready.
     var savedPositionToRestore: TimeInterval? = nil
+    /// When the delay behind live was last logged (`logLiveDelayIfDue`).
+    var lastLiveDelayLog: Date?
+    /// Sets the chosen live delay again once the item is ready (`applyLiveDelay`).
+    var liveDelayTask: Task<Void, Never>?
+    /// Keeps a Kick live stream's playlist loader alive (the asset holds it weakly).
+    var lowLatencyLoader: LowLatencyHLSLoader?
     /// Manages watch-history state: position saving, playback-started ping,
     /// and watchtime segment reporting. See WatchtimeTracker.
     var tracker: WatchtimeTracker
@@ -570,7 +576,9 @@ public final class PlaybackViewModel {
 
     public func updateSettings(_ newSettings: AppSettings) {
         defaultPlaybackSpeed = newSettings.playbackSpeed
+        let liveDelayChanged = newSettings.liveDelay != settings.liveDelay
         settings = newSettings
+        if liveDelayChanged { self.liveDelayChanged() }
         isAudioOnlyMode = newSettings.audioOnlyMode
         HLSPlaybackPolicy.prefersVP9 = newSettings.prefer4KVP9
         applyEffectiveSpeed()

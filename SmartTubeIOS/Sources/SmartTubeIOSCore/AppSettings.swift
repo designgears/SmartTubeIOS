@@ -106,6 +106,8 @@ public struct AppSettings: Codable {
     public var channelSort: ChannelSort
     /// Twitch & Kick: ad blocking and live chat.
     public var streaming: StreamingSettings
+    /// How far behind the live edge live streams play.
+    public var liveDelay: LiveDelay
     /// Video grid column count when the window is taller than wide (ignored on tvOS).
     public var gridColumnsPortrait: Int
     /// Video grid column count when the window is wider than tall (ignored on tvOS).
@@ -326,6 +328,7 @@ public struct AppSettings: Codable {
         watchedBarColor = Self.defaultMarkColor
         channelSort = .youTube
         streaming = StreamingSettings()
+        liveDelay = .standard
         gridColumnsPortrait = 2
         gridColumnsLandscape = 3
         enabledSections = BrowseSection.defaultSections.map(\.type)
@@ -425,6 +428,7 @@ extension AppSettings {
         case watchedBarColor
         case channelSort
         case streaming
+        case liveDelay
         case gridColumnsPortrait
         case gridColumnsLandscape
         case enabledSections
@@ -462,8 +466,12 @@ extension AppSettings {
         (markColor(container, .watchedBarColor), channelOrder(container))
     }
 
-    private static func streamingSettings(_ container: KeyedDecodingContainer<CodingKeys>) -> StreamingSettings {
-        container.safeDecode(StreamingSettings.self, forKey: .streaming, default: StreamingSettings())
+    private static func liveSettings(_ container: KeyedDecodingContainer<CodingKeys>) -> (StreamingSettings, LiveDelay)
+    {
+        (
+            container.safeDecode(StreamingSettings.self, forKey: .streaming, default: StreamingSettings()),
+            container.safeDecode(LiveDelay.self, forKey: .liveDelay, default: .standard)
+        )
     }
 
     private static func channelOrder(_ container: KeyedDecodingContainer<CodingKeys>) -> ChannelSort {
@@ -525,7 +533,7 @@ extension AppSettings {
             Bool.self, forKey: .perDeviceRecommendationsEnabled, default: d.perDeviceRecommendationsEnabled)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: d.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: d.accentColor)
-        ((watchedBarColor, channelSort), streaming) = (Self.barAndSort(c), Self.streamingSettings(c))
+        ((watchedBarColor, channelSort), (streaming, liveDelay)) = (Self.barAndSort(c), Self.liveSettings(c))
         let columns = Self.availableGridColumnCounts
         gridColumnsPortrait = min(
             max(

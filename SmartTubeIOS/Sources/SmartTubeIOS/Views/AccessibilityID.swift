@@ -30,6 +30,7 @@ enum AccessibilityID {
         static let disableAnalyticsToggle = "settings.disableAnalyticsToggle"
         static let forgetChannelSpeedsButton = "settings.forgetChannelSpeedsButton"
         static let glassStylePicker = "settings.glassStylePicker"
+        static let liveDelayPicker = "settings.liveDelayPicker"
         static let gridColumnsLandscapePicker = "settings.gridColumnsLandscapePicker"
         static let gridColumnsPortraitPicker = "settings.gridColumnsPortraitPicker"
         static let hideLiveShortsToggle = "settings.hideLiveShortsToggle"

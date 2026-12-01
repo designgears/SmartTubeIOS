@@ -33,6 +33,7 @@ extension PlaybackViewModel {
                 self.checkSponsorSkip(at: seconds)
                 self.updateCaptionCue(for: seconds)
                 if self.statsForNerdsVisible { self.updateStatsSnapshot() }
+                self.logLiveDelayIfDue()
                 if self.isPlaying, self.settings.historyState == .enabled, self.duration > 0 {
                     await self.tracker.checkpointIfDue(position: seconds, duration: self.duration)
                 }
@@ -48,6 +49,14 @@ extension PlaybackViewModel {
     /// so paths that do wire their own observer never end up with two.
     func setupCurrentItemObserver() {
         currentItemObserver = player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
+            // The live delay has to be on the item before it starts loading: set it right
+            // here when the change came from the main actor (every load path's does).
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    guard let self, let item = self.player.currentItem else { return }
+                    self.applyLiveDelay(to: item)
+                }
+            }
             Task { @MainActor [weak self] in
                 guard let self, let item = self.player.currentItem else { return }
                 self.observePlaybackEnd(of: item)

@@ -29,6 +29,7 @@ struct StatsForNerdsOverlay: View {
             row("Connection Speed", snapshot.observedBitrate)
             row("Dropped Frames", "\(snapshot.droppedFrames)")
             row("Stalls", "\(snapshot.stalls)")
+            if !snapshot.liveDelay.isEmpty { row("Behind Live", snapshot.liveDelay) }
             Divider().background(.white.opacity(0.2)).padding(.vertical, 2)
             row("TTP (low-q)", snapshot.timeToPlayMs > 0 ? "\(snapshot.timeToPlayMs) ms" : "—")
             row("TTP (hi-q)", snapshot.timeToHighQualityMs > 0 ? "\(snapshot.timeToHighQualityMs) ms" : "—")

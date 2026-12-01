@@ -28,6 +28,20 @@ struct PlaybackSettingsSection: View {
                 .accessibilityIdentifier(AccessibilityID.Settings.forgetChannelSpeedsButton)
             }
 
+            // How far behind live streams play; shorter is closer to real time, with less in
+            // hand when the network slows.
+            TVPickerRow(
+                "Live Delay", value: store.settings.liveDelay.title,
+                choices: tvChoices($store.settings.liveDelay, LiveDelay.allCases) { $0.title }
+            ) {
+                Picker("Live Delay", selection: $store.settings.liveDelay) {
+                    ForEach(LiveDelay.allCases, id: \.self) { delay in
+                        Text(delay.title).tag(delay)
+                    }
+                }
+                .accessibilityIdentifier(AccessibilityID.Settings.liveDelayPicker)
+            }
+
             #if !os(iOS)
             TVPickerRow(
                 "Default Quality", value: store.settings.preferredQuality.rawValue.capitalized,
