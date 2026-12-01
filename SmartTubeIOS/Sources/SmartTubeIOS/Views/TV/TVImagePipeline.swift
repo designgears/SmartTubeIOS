@@ -40,22 +40,27 @@ enum TVImagePipeline {
 
     private static let loader = TVImageLoader()
 
-    static func key(_ url: URL, _ maxPixel: Int) -> NSString {
-        "\(url.absoluteString)#\(maxPixel)" as NSString
+    /// `refreshSlot` (a live preview: `LiveRefresh.previewSlot`) makes each slot its own entry.
+    static func key(_ url: URL, _ maxPixel: Int, refreshSlot: Int? = nil) -> NSString {
+        "\(url.absoluteString)#\(maxPixel)\(refreshSlot.map { "@\($0)" } ?? "")" as NSString
     }
 
     /// Synchronous cache hit (used to render without any placeholder when possible).
-    static func cached(_ url: URL, maxPixel: Int) -> UIImage? {
-        memory.object(forKey: key(url, maxPixel))?.image
+    static func cached(_ url: URL, maxPixel: Int, refreshSlot: Int? = nil) -> UIImage? {
+        memory.object(forKey: key(url, maxPixel, refreshSlot: refreshSlot))?.image
     }
 
-    /// Loads, downsamples and caches; returns nil on failure.
-    static func image(_ url: URL, maxPixel: Int) async -> UIImage? {
-        if let hit = cached(url, maxPixel: maxPixel) { return hit }
-        guard let decoded = await loader.load(url, maxPixel: maxPixel, session: session) else { return nil }
+    /// Loads, downsamples and caches; returns nil on failure. With a `refreshSlot` the image is
+    /// fetched past the HTTP cache once per slot (a live preview redrawn at the same address).
+    static func image(_ url: URL, maxPixel: Int, refreshSlot: Int? = nil) async -> UIImage? {
+        if let hit = cached(url, maxPixel: maxPixel, refreshSlot: refreshSlot) { return hit }
+        guard
+            let decoded = await loader.load(
+                url, maxPixel: maxPixel, refreshSlot: refreshSlot, session: session)
+        else { return nil }
         let image = decoded.image
         let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-        memory.setObject(decoded, forKey: key(url, maxPixel), cost: cost)
+        memory.setObject(decoded, forKey: key(url, maxPixel, refreshSlot: refreshSlot), cost: cost)
         return image
     }
 
@@ -99,11 +104,13 @@ enum TVImagePipeline {
 private actor TVImageLoader {
     private var inFlight: [NSString: Task<TVDecodedImage?, Never>] = [:]
 
-    func load(_ url: URL, maxPixel: Int, session: URLSession) async -> TVDecodedImage? {
-        let key = TVImagePipeline.key(url, maxPixel)
+    func load(_ url: URL, maxPixel: Int, refreshSlot: Int?, session: URLSession) async -> TVDecodedImage? {
+        let key = TVImagePipeline.key(url, maxPixel, refreshSlot: refreshSlot)
         if let task = inFlight[key] { return await task.value }
-        let task = Task.detached(priority: .userInitiated) { () -> TVDecodedImage? in
-            guard let (data, response) = try? await session.data(from: url),
+        var request = URLRequest(url: url)
+        if refreshSlot != nil { request.cachePolicy = .reloadIgnoringLocalCacheData }
+        let task = Task.detached(priority: .userInitiated) { [request] () -> TVDecodedImage? in
+            guard let (data, response) = try? await session.data(for: request),
                 let http = response as? HTTPURLResponse, http.statusCode == 200
             else { return nil }
             return TVImagePipeline.downsample(data, maxPixel: maxPixel)
@@ -123,15 +130,30 @@ struct TVRemoteImage: View {
     let urls: [URL]
     let pointWidth: CGFloat
     var contentMode: ContentMode = .fill
+    /// A live preview: re-read once per slot (`LiveRefresh.previewSlot`); the current image
+    /// stays up until the new one arrives.
+    var refreshSlot: Int?
 
     @State private var image: UIImage?
+    /// The slot `image` was loaded for.
+    @State private var loadedSlot: Int?
 
-    init(urls: [URL], pointWidth: CGFloat, contentMode: ContentMode = .fill) {
+    private struct LoadKey: Hashable {
+        let url: URL?
+        let slot: Int?
+    }
+
+    init(urls: [URL], pointWidth: CGFloat, contentMode: ContentMode = .fill, refreshSlot: Int? = nil) {
         self.urls = urls
         self.pointWidth = pointWidth
         self.contentMode = contentMode
+        self.refreshSlot = refreshSlot
         let maxPixel = TVImagePipeline.pixels(for: pointWidth)
-        _image = State(initialValue: urls.first.flatMap { TVImagePipeline.cached($0, maxPixel: maxPixel) })
+        let cached = urls.first.flatMap {
+            TVImagePipeline.cached($0, maxPixel: maxPixel, refreshSlot: refreshSlot)
+        }
+        _image = State(initialValue: cached)
+        _loadedSlot = State(initialValue: cached == nil ? nil : refreshSlot)
     }
 
     var body: some View {
@@ -147,12 +169,13 @@ struct TVRemoteImage: View {
                 }
             }
             .clipped()
-            .task(id: urls.first) {
-                guard image == nil else { return }
+            .task(id: LoadKey(url: urls.first, slot: refreshSlot)) {
+                guard image == nil || loadedSlot != refreshSlot else { return }
                 let maxPixel = TVImagePipeline.pixels(for: pointWidth)
                 for url in urls {
-                    if let loaded = await TVImagePipeline.image(url, maxPixel: maxPixel) {
+                    if let loaded = await TVImagePipeline.image(url, maxPixel: maxPixel, refreshSlot: refreshSlot) {
                         withAnimation(.easeOut(duration: 0.18)) { image = loaded }
+                        loadedSlot = refreshSlot
                         return
                     }
                 }

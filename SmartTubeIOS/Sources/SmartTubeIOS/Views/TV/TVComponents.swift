@@ -45,14 +45,18 @@ struct TVVideoThumbnail: View {
 
     /// Thumbnail candidates, best first. Shared with prefetching so cache keys match.
     static func urls(for video: Video) -> [URL] {
-        let urls = video.highResThumbnailFallbackURLs + [video.thumbnailURL].compactMap { $0 }
-        // A stream's preview is redrawn under the same address; don't keep the first one seen.
-        return video.isLive ? urls.map { LiveRefresh.freshPreview($0) } : urls
+        video.highResThumbnailFallbackURLs + [video.thumbnailURL].compactMap { $0 }
+    }
+
+    /// A stream's preview is redrawn under the same address: re-read it once per slot.
+    static func refreshSlot(for video: Video) -> Int? {
+        video.isLive ? LiveRefresh.previewSlot() : nil
     }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            TVRemoteImage(urls: Self.urls(for: video), pointWidth: pointWidth)
+            TVRemoteImage(
+                urls: Self.urls(for: video), pointWidth: pointWidth, refreshSlot: Self.refreshSlot(for: video))
 
             if showsBadges {
                 if let progress = progress ?? WatchedStore.shared.progress(for: video), progress > 0.02 {

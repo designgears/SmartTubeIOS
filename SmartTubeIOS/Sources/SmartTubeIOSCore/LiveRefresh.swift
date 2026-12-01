@@ -11,18 +11,12 @@ public enum LiveRefresh {
     /// share a read. Shorter than `interval`, so a page's own timer always gets a fresh read.
     public static let freshness: TimeInterval = 45
 
-    /// A live preview's address made new each `interval`: Twitch and Kick keep one address per
-    /// channel for an image they redraw every few minutes, and an image cache would otherwise
-    /// show the first frame it saw for as long as it keeps it.
-    public static func freshPreview(_ url: URL, at date: Date = Date()) -> URL {
-        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        let seconds = Int(interval.components.seconds)
-        let slot = Int(date.timeIntervalSince1970) / max(seconds, 1)
-        var items = (parts.queryItems ?? []).filter { $0.name != slotParameter }
-        items.append(URLQueryItem(name: slotParameter, value: String(slot)))
-        parts.queryItems = items
-        return parts.url ?? url
+    /// Which `interval` `date` falls in. A live preview is re-read once per slot: Twitch and
+    /// Kick keep one address per channel for an image they redraw every few minutes, and an
+    /// image cache would otherwise show the first frame it saw for as long as it keeps it.
+    /// The address itself is left alone (Kick's thumbnail endpoint answers 400 to any
+    /// parameter it doesn't know).
+    public static func previewSlot(at date: Date = Date()) -> Int {
+        Int(date.timeIntervalSince1970) / max(Int(interval.components.seconds), 1)
     }
-
-    private static let slotParameter = "live_slot"
 }

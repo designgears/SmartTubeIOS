@@ -151,18 +151,13 @@ struct LiveStatusStoreTests {
 
 @Suite("LiveRefresh — live previews re-read")
 struct LiveRefreshTests {
-    @Test func previewAddressChangesEachInterval() throws {
-        let url = try #require(URL(string: "https://cdn.example/live_user_a-640x360.jpg?x=1"))
+    @Test func previewSlotChangesEachInterval() {
         let start = Date(timeIntervalSince1970: 6000)
         let seconds = TimeInterval(LiveRefresh.interval.components.seconds)
-        let first = LiveRefresh.freshPreview(url, at: start)
-        #expect(first == LiveRefresh.freshPreview(url, at: start + seconds / 2))  // cache keys hold
-        #expect(first != LiveRefresh.freshPreview(url, at: start + seconds))
-        #expect(first.query?.contains("x=1") == true)
-        // Re-stamping replaces the slot rather than adding another.
-        let restamped = LiveRefresh.freshPreview(first, at: start + seconds)
-        #expect(restamped.query?.components(separatedBy: "live_slot").count == 2)
-        #expect(LiveRefresh.freshness < TimeInterval(LiveRefresh.interval.components.seconds))
+        let first = LiveRefresh.previewSlot(at: start)
+        #expect(first == LiveRefresh.previewSlot(at: start + seconds / 2))  // cache keys hold
+        #expect(first + 1 == LiveRefresh.previewSlot(at: start + seconds))
+        #expect(LiveRefresh.freshness < seconds)
     }
 }
 
