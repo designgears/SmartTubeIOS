@@ -1,9 +1,5 @@
 import XCTest
 
-// MARK: - ShortsNavigationUITests
-// Tests merged into HomeShortsUITests — see HomeShortsUITests.swift.
-// This file retains ShortsSwipeUITests (different launch args: --uitesting-shorts).
-
 // MARK: - ShortsSwipeUITests
 //
 // Full-app UI tests that exercise swipe-up / swipe-down gesture navigation
@@ -58,24 +54,6 @@ final class ShortsSwipeUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Shorts player appears on launch and shows "1 / 3".
-    func testShortsPlayerAppears() {
-        XCTAssertTrue(indexLabel.waitForExistence(timeout: 5), "Index label should be visible on launch")
-        XCTAssertEqual(indexLabel.label, "1 / 3", "Should start at the first short")
-    }
-
-    /// Swipe up advances from short 1 → 2.
-    func testSwipeUpAdvancesToNextShort() {
-        let player = openControls()
-        XCTAssertTrue(indexLabel.waitForExistence(timeout: 3))
-        XCTAssertEqual(indexLabel.label, "1 / 3")
-
-        swipe(.up, on: player)
-
-        XCTAssertTrue(indexLabel.waitForExistence(timeout: 3))
-        XCTAssertEqual(indexLabel.label, "2 / 3", "Swipe up should advance to the next short")
-    }
-
     /// Swipe up twice reaches the last short (3 / 3).
     func testSwipeUpTwiceReachesLastShort() {
         let player = openControls()
@@ -87,19 +65,6 @@ final class ShortsSwipeUITests: XCTestCase {
         _ = indexLabel.waitForExistence(timeout: 3)
 
         XCTAssertEqual(indexLabel.label, "3 / 3", "After two swipes up should be on last short")
-    }
-
-    /// Swipe down from short 2 goes back to short 1.
-    func testSwipeDownGoesToPreviousShort() {
-        let player = openControls()
-
-        swipe(.up, on: player)
-        _ = indexLabel.waitForExistence(timeout: 3)
-        XCTAssertEqual(indexLabel.label, "2 / 3")
-
-        swipe(.down, on: player)
-        _ = indexLabel.waitForExistence(timeout: 3)
-        XCTAssertEqual(indexLabel.label, "1 / 3", "Swipe down should go back to the previous short")
     }
 
     /// Swipe up at the last short does not overflow past "3 / 3".

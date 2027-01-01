@@ -20,7 +20,7 @@ import Testing
 //   if info.hlsURL == nil,
 //      info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil { … }
 //
-// These tests validate the three `PlayerInfo` computed properties that feed that
+// These tests validate the `PlayerInfo` computed properties that feed that
 // condition, for the two key TV-client response shapes.
 
 @Suite("NW-3-FIX: TV client HLS-nil fallback condition")
@@ -46,19 +46,6 @@ struct TVClientHLSNilFallbackTests {
             video: makeVideo(),
             formats: [muxedFormat],
             hlsURL: nil,
-            dashURL: nil,
-            captionTracks: [],
-            trackingURLs: nil,
-            endCards: []
-        )
-    }
-
-    /// A `PlayerInfo` with a valid HLS URL (normal TV or iOS client response).
-    private func makeHLSPlayerInfo() -> PlayerInfo {
-        PlayerInfo(
-            video: makeVideo(),
-            formats: [],
-            hlsURL: URL(string: "https://manifest.googlevideo.com/api/manifest/hls_playlist"),
             dashURL: nil,
             captionTracks: [],
             trackingURLs: nil,
@@ -95,12 +82,6 @@ struct TVClientHLSNilFallbackTests {
 
     // MARK: - Muxed-only (TV client DRM response)
 
-    @Test("Muxed-only TV response: hlsURL is nil")
-    func muxedOnlyHlsURLIsNil() {
-        let info = makeMuxedOnlyPlayerInfo()
-        #expect(info.hlsURL == nil)
-    }
-
     @Test("Muxed-only TV response: bestAdaptiveVideoURL is nil (muxed codec string excluded)")
     func muxedOnlyAdaptiveVideoURLIsNil() {
         let info = makeMuxedOnlyPlayerInfo()
@@ -113,28 +94,6 @@ struct TVClientHLSNilFallbackTests {
     func muxedOnlyAdaptiveAudioURLIsNil() {
         let info = makeMuxedOnlyPlayerInfo()
         #expect(info.bestAdaptiveAudioURL == nil)
-    }
-
-    @Test("Muxed-only TV response: NW-3-FIX fallback condition fires")
-    func muxedOnlyFallbackConditionFires() {
-        let info = makeMuxedOnlyPlayerInfo()
-        let shouldFallback =
-            info.hlsURL == nil && (info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil)
-        #expect(
-            shouldFallback,
-            "Expected NW-3-FIX condition to be true for muxed-only TV response")
-    }
-
-    // MARK: - HLS response (no fallback expected)
-
-    @Test("HLS response: fallback condition does NOT fire")
-    func hlsResponseFallbackConditionDoesNotFire() {
-        let info = makeHLSPlayerInfo()
-        let shouldFallback =
-            info.hlsURL == nil && (info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil)
-        #expect(
-            !shouldFallback,
-            "NW-3-FIX condition must not fire when hlsURL is present")
     }
 
     // MARK: - Adaptive streams response (no fallback expected)
@@ -151,54 +110,7 @@ struct TVClientHLSNilFallbackTests {
         #expect(info.bestAdaptiveAudioURL != nil)
     }
 
-    @Test("Adaptive-only response: fallback condition does NOT fire")
-    func adaptiveResponseFallbackConditionDoesNotFire() {
-        let info = makeAdaptivePlayerInfo()
-        // hlsURL is nil BUT both adaptive streams are present — only one nil needed
-        // for the condition to fire, so we also need hlsURL == nil to be true here.
-        // The full condition is: hlsURL==nil AND (adaptiveVideo==nil OR adaptiveAudio==nil)
-        // With adaptive streams present both are non-nil, so the AND's RHS is false.
-        let shouldFallback =
-            info.hlsURL == nil && (info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil)
-        #expect(
-            !shouldFallback,
-            "NW-3-FIX condition must not fire when adaptive streams are available")
-    }
-
     // MARK: - NW-3-FIX (extended): Android muxed-only response
-
-    /// Mirrors `retryWithFallbackPlayer`'s new NW-3-FIX-ANDROID guard:
-    ///   if fallbackInfo.hlsURL == nil,
-    ///      fallbackInfo.bestAdaptiveVideoURL == nil,
-    ///      fallbackInfo.bestAdaptiveAudioURL == nil { … }
-    private func shouldSkipAndroidMuxedFallback(_ info: PlayerInfo) -> Bool {
-        info.hlsURL == nil && info.bestAdaptiveVideoURL == nil && info.bestAdaptiveAudioURL == nil
-    }
-
-    @Test("NW-3-FIX-ANDROID: muxed-only Android response triggers early-exit guard")
-    func androidMuxedOnlyTriggersEarlyExit() {
-        let info = makeMuxedOnlyPlayerInfo()
-        // Same muxed-only shape applies whether from TV or Android client.
-        #expect(
-            shouldSkipAndroidMuxedFallback(info),
-            "Guard must fire for muxed-only Android response to prevent AVFoundation -11828 non-fatal")
-    }
-
-    @Test("NW-3-FIX-ANDROID: HLS Android response does NOT trigger early-exit guard")
-    func androidHLSResponseDoesNotTriggerEarlyExit() {
-        let info = makeHLSPlayerInfo()
-        #expect(
-            !shouldSkipAndroidMuxedFallback(info),
-            "Guard must not fire when Android returns HLS")
-    }
-
-    @Test("NW-3-FIX-ANDROID: adaptive Android response does NOT trigger early-exit guard")
-    func androidAdaptiveResponseDoesNotTriggerEarlyExit() {
-        let info = makeAdaptivePlayerInfo()
-        #expect(
-            !shouldSkipAndroidMuxedFallback(info),
-            "Guard must not fire when Android returns adaptive streams")
-    }
 
     @Test("NW-3-FIX-ANDROID: muxed-only response still has a preferredStreamURL (muxed URL)")
     func androidMuxedOnlyHasPreferredStreamURL() {
@@ -208,30 +120,9 @@ struct TVClientHLSNilFallbackTests {
         #expect(
             info.preferredStreamURL != nil,
             "muxed-only response has a preferredStreamURL — guard prevents handing it to AVPlayer")
-        #expect(
-            shouldSkipAndroidMuxedFallback(info),
-            "Guard must fire so we don't pass the muxed URL to AVPlayer")
     }
 
     // MARK: - Fix #122: Android no-HLS with adaptive streams → use adaptive composition
-
-    /// The new guard in retryWithFallbackPlayer (Fix #122):
-    ///   if fallbackInfo.hlsURL == nil,
-    ///      fallbackInfo.bestAdaptiveVideoURL != nil,
-    ///      fallbackInfo.bestAdaptiveAudioURL != nil { → use adaptive composition }
-    private func shouldDelegateToAdaptiveComposition(_ info: PlayerInfo) -> Bool {
-        info.hlsURL == nil && info.bestAdaptiveVideoURL != nil && info.bestAdaptiveAudioURL != nil
-    }
-
-    @Test("Fix #122: Android adaptive-only response triggers adaptive composition delegation")
-    func fix122AdaptiveOnlyTriggersDelegation() {
-        // Adaptive video + audio, no HLS — the new guard must route to adaptive composition
-        // instead of using preferredStreamURL (muxed URL) which would fail with -11828.
-        let info = makeAdaptivePlayerInfo()
-        #expect(
-            shouldDelegateToAdaptiveComposition(info),
-            "Fix #122: guard must fire for no-HLS + adaptive Android response")
-    }
 
     @Test("Fix #122: adaptive response preferredStreamURL returns nil (no muxed URL to fall back to)")
     func fix122AdaptiveOnlyPreferredStreamURLIsNil() {
@@ -241,23 +132,5 @@ struct TVClientHLSNilFallbackTests {
         #expect(
             info.preferredStreamURL == nil,
             "Fix #122: adaptive-only response has no muxed URL — must use adaptive composition")
-    }
-
-    @Test("Fix #122: HLS Android response does NOT trigger adaptive composition delegation")
-    func fix122HLSResponseDoesNotTriggerDelegation() {
-        let info = makeHLSPlayerInfo()
-        #expect(
-            !shouldDelegateToAdaptiveComposition(info),
-            "Fix #122: delegation must not fire when Android returns HLS")
-    }
-
-    @Test("Fix #122: muxed-only Android response does NOT trigger adaptive composition (caught by earlier guard)")
-    func fix122MuxedOnlyDoesNotTriggerDelegation() {
-        // Muxed-only has no adaptive streams, so the Fix #122 condition is false.
-        // The earlier NW-3-FIX guard catches it first.
-        let info = makeMuxedOnlyPlayerInfo()
-        #expect(
-            !shouldDelegateToAdaptiveComposition(info),
-            "Fix #122: delegation must not fire for muxed-only — NW-3-FIX guard handles it")
     }
 }

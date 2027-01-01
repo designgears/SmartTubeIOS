@@ -142,6 +142,7 @@ struct ChannelViewModelTests {
         // No token left: the end.
         let callsAtEnd = mock.calls.count
         vm.loadMoreShorts()
+        for _ in 0..<20 { await Task.yield() }
         #expect(mock.calls.count == callsAtEnd)
     }
 

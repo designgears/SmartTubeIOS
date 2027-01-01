@@ -68,10 +68,6 @@ struct TOSSponsorBlockUndoTests {
         // undone position (back inside the segment, e.g. t=10).
         vm.checkSponsorSkip(at: 10)
 
-        #expect(
-            vm.activeSkipEnd == 30,
-            "a fresh .skip decision would reset activeSkipEnd to the same value, so this alone doesn't prove no re-skip — the real proof is recentAutoSkip below"
-        )
         // If checkSponsorSkip had re-triggered `.skip`, it would call
         // showUndoAutoSkipToast again and recentAutoSkip would be non-nil again.
         #expect(

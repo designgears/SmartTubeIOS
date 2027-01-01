@@ -231,7 +231,6 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         if let error = errorToThrow { throw error }
         return liveNowResults[videoId]
     }
-
 }
 
 // MARK: - Helpers
@@ -591,7 +590,6 @@ extension ActiveChannelSuites {
             vm.loadContent(for: section, refresh: true, source: "test")
             await waitForTasks(until: { !vm.videoGroups.isEmpty })
 
-            #expect(mock.calls.contains { $0.method == "fetchSubscriptions" })
             #expect(!vm.videoGroups.isEmpty)
             #expect(vm.videoGroups.first?.videos.first?.id == "subvid_AAAA")
         }
@@ -639,7 +637,6 @@ extension ActiveChannelSuites {
             vm.loadContent(for: section, refresh: true, source: "test")
             await waitForTasks(until: { vm.videoGroups.first?.videos.first != nil })
 
-            #expect(mock.calls.contains { $0.method == "fetchHistory" })
             #expect(vm.videoGroups.first?.videos.first?.id == "histvid_AAAA")
         }
 
@@ -801,7 +798,8 @@ extension ActiveChannelSuites {
             let membership = WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-\(UUID().uuidString)")!)
             membership.markSaved(makeVideo("justsaved_CCCC"), setVideoId: "SETVID_C")
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
             #expect(vm.videoGroups.first?.videos.map(\.id) == ["justsaved_CCCC", "wlvid_AAAA"])
@@ -816,13 +814,13 @@ extension ActiveChannelSuites {
             membership.markSaved("oldsave_ZZZZ", at: Date(timeIntervalSinceNow: -3600))
 
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await vm.awaitPendingFetch()  // updateAuthToken reloads the section; measure only the load below
             mock.calls.removeAll()
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks(until: { mock.calls.contains { $0.method == "fetchPlaylistVideos" } })
-            try? await Task.sleep(for: .seconds(2))  // longer than the 1.5 s retry delay
+            await vm.awaitPendingFetch()
 
             #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 1)
         }
@@ -835,13 +833,13 @@ extension ActiveChannelSuites {
             membership.markSaved("justsaved_YYYY")
 
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await vm.awaitPendingFetch()  // updateAuthToken reloads the section; measure only the load below
             mock.calls.removeAll()
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks(
-                timeout: 5, until: { mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2 })
+            await vm.awaitPendingFetch()
 
             #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2)
         }

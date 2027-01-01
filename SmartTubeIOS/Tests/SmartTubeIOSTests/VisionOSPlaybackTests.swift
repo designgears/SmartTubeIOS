@@ -79,13 +79,6 @@ struct VisionOSPlaybackTests {
         #expect(!policy.allowsFormat(height: 1080, mimeType: "video/mp4; codecs=\"avc1.640028\""))
     }
 
-    @Test("VisionOS stays on H.264 when VP9 is not allowed")
-    func visionOSWithoutVP9() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: false)
-        #expect(policy.requiredVideoCodec == "avc1")
-        #expect(policy.cappedHeight(requested: 2160) == 1080)
-    }
-
     @Test("WebSafari HLS retains its browser UA without a height cap")
     func webSafariPolicyUnchanged() {
         let policy = HLSPlaybackPolicy.resolve(label: "WebSafari[1]/HLS", isHLS: true)

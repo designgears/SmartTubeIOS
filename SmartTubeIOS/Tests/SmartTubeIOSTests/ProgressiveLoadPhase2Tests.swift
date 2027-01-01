@@ -23,29 +23,11 @@ struct ProgressiveLoadPhase2Tests {
         #expect(cached.nextInfo == nil)
     }
 
-    @Test("CachedVideoData endCards defaults to nil")
-    func cachedVideoDataEndCardsDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
-        #expect(cached.endCards == nil)
-    }
-
-    @Test("CachedVideoData sponsorSegments defaults to nil")
-    func cachedVideoDataSponsorDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
-        #expect(cached.sponsorSegments == nil)
-    }
-
     @Test("CachedVideoData trackingURLs defaults to nil (double-optional)")
     func cachedVideoDataTrackingDefault() async {
         let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
         // trackingURLs is PlaybackTrackingURLs?? — outer nil means not yet prefetched
         #expect(cached.trackingURLs == nil)
-    }
-
-    @Test("CachedVideoData playerInfo defaults to nil")
-    func cachedVideoDataPlayerInfoDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
-        #expect(cached.playerInfo == nil)
     }
 
     // MARK: - Phase 2 field identifiability

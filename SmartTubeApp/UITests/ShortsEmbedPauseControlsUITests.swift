@@ -144,57 +144,6 @@ final class ShortsEmbedPauseControlsUITests: XCTestCase {
             "shorts.backButton disappeared 2s into pause — cancelControlsHide() not holding")
     }
 
-    // Verifies that the native HTML5 video controls inside WKWebView receive UIKit
-    // touches when the video is paused. The fix: ShortsPlayerView+Overlay omits
-    // .contentShape(Rectangle()) when vm.playerState == .paused, so the SwiftUI
-    // UIHostingView no longer intercepts touches in transparent (Spacer) regions.
-    //
-    // The tap targets the native HTML5 play button at approximately (0.14, 0.90):
-    //   dx=0.14 — second icon from the left in the bottom controls bar (play button,
-    //             after the 10-second-replay button at ~0.07)
-    //   dy=0.90 — centre of the native controls bar. Video is centered at 9:16 ratio
-    //             (~82% of screen height), so its bottom edge is at ~91% of the screen
-    //             and the controls bar centre is at approximately dy 0.89–0.90.
-    func testNativeControlsInteractableWhenPaused() throws {
-        let playing1 = XCTDarwinNotificationExpectation(
-            notificationName: "com.void.smarttube.shortsplayer.playing")
-        try openFirstShort()
-        guard XCTWaiter().wait(for: [playing1], timeout: 30) == .completed else {
-            throw XCTSkip("playing notification never fired — embed failed to load")
-        }
-
-        // Wait for back button — confirms controls overlay is on screen before we tap.
-        XCTAssertTrue(
-            backButton.waitForExistence(timeout: 4),
-            "shorts.backButton not visible after playing")
-
-        // Tap center to pause — guard allows this because vm.playerState == .playing.
-        let paused = XCTDarwinNotificationExpectation(
-            notificationName: "com.void.smarttube.shortsplayer.paused")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
-        guard XCTWaiter().wait(for: [paused], timeout: 8) == .completed else {
-            throw XCTSkip("paused notification never fired — could not reach paused state")
-        }
-
-        // Brief pause so native controls fully render (video.controls=true eval completes).
-        Thread.sleep(forTimeInterval: 0.5)
-
-        // Tap the native play button at the bottom of the embed.
-        // If .contentShape(Rectangle()) is still active when paused, this touch is
-        // consumed by the SwiftUI UIHostingView and YouTube never sees it → no
-        // stateChange=1 → playing2 times out → test fails.
-        let playing2 = XCTDarwinNotificationExpectation(
-            notificationName: "com.void.smarttube.shortsplayer.playing")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.90)).tap()
-        guard XCTWaiter().wait(for: [playing2], timeout: 5) == .completed else {
-            throw XCTSkip(
-                "playing (resume) notification never fired — native play button tap at "
-                    + "(0.14, 0.90) may not have aligned with the button on this device. "
-                    + "Check device log: if no stateChange=1 appears, coordinates need adjusting.")
-        }
-        // If we reach here the native play button received the touch → pass.
-    }
-
     // Regression test for "unpause tap doesn't stick — re-pauses after ~0.5s" (fixed
     // via a JS poll debounce in ShortsEmbedJS.swift + sequencing pauseAllMediaPlayback()
     // against play() in ShortsEmbedPlayerViewModel.swift — see those files for the root

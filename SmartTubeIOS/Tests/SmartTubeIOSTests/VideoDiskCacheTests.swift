@@ -24,7 +24,7 @@ struct VideoDiskCacheTests {
     // MARK: - Round-trip tests
 
     @Test("NextInfo round-trips through disk")
-    func nextInfoRoundTrip() async throws {
+    func nextInfoRoundTrip() {
         let cache = makeTempCache()
         let original = NextInfo(
             relatedVideos: [Video(id: "vid1", title: "T", channelTitle: "C", thumbnailURL: nil)],
@@ -32,8 +32,7 @@ struct VideoDiskCacheTests {
             chapters: []
         )
         cache.store(original, videoId: "abc123", dataType: "nextInfo")
-        // The write is async on the serial queue — wait briefly
-        try await Task.sleep(nanoseconds: 100_000_000)  // 100 ms
+        cache.waitForPendingWrites()
         let loaded = cache.load(NextInfo.self, videoId: "abc123", dataType: "nextInfo")
         #expect(loaded != nil)
         #expect(loaded?.relatedVideos.count == 1)
@@ -42,11 +41,11 @@ struct VideoDiskCacheTests {
     }
 
     @Test("SponsorSegments round-trip through disk")
-    func sponsorSegmentsRoundTrip() async throws {
+    func sponsorSegmentsRoundTrip() {
         let cache = makeTempCache()
         let segments = [SponsorSegment(start: 1.0, end: 5.0, category: .sponsor)]
         cache.store(segments, videoId: "seg1", dataType: "sponsorSegments")
-        try await Task.sleep(nanoseconds: 100_000_000)
+        cache.waitForPendingWrites()
         let loaded = cache.load([SponsorSegment].self, videoId: "seg1", dataType: "sponsorSegments")
         #expect(loaded?.count == 1)
         #expect(loaded?.first?.start == 1.0)
@@ -54,7 +53,7 @@ struct VideoDiskCacheTests {
     }
 
     @Test("EndCards round-trip through disk")
-    func endCardsRoundTrip() async throws {
+    func endCardsRoundTrip() {
         let cache = makeTempCache()
         let card = EndCard(
             id: "card1", style: .video, videoId: "v1",
@@ -63,7 +62,7 @@ struct VideoDiskCacheTests {
             startMs: 50000, endMs: 60000
         )
         cache.store([card], videoId: "endcards1", dataType: "endCards")
-        try await Task.sleep(nanoseconds: 100_000_000)
+        cache.waitForPendingWrites()
         let loaded = cache.load([EndCard].self, videoId: "endcards1", dataType: "endCards")
         #expect(loaded?.count == 1)
         #expect(loaded?.first?.id == "card1")
@@ -71,11 +70,11 @@ struct VideoDiskCacheTests {
     }
 
     @Test("DeArrowBranding round-trips through disk")
-    func deArrowBrandingRoundTrip() async throws {
+    func deArrowBrandingRoundTrip() {
         let cache = makeTempCache()
         let branding = DeArrowService.BrandingInfo(title: "Better Title", thumbnailTimestamp: 42.5)
         cache.store(branding, videoId: "dearrow1", dataType: "deArrowBranding")
-        try await Task.sleep(nanoseconds: 100_000_000)
+        cache.waitForPendingWrites()
         let loaded = cache.load(DeArrowService.BrandingInfo.self, videoId: "dearrow1", dataType: "deArrowBranding")
         #expect(loaded?.title == "Better Title")
         #expect(loaded?.thumbnailTimestamp == 42.5)
@@ -117,14 +116,14 @@ struct VideoDiskCacheTests {
         // The cache directory must still exist (no eviction ran).
         // If eviction ran it would delete nothing (only one file), but the test
         // verifies the fast-path: the file is present after the write.
-        Thread.sleep(forTimeInterval: 0.15)
+        cache.waitForPendingWrites()
         let url = cache.fileURL(videoId: "skip-test", dataType: "sponsorSegments")
         #expect(
             FileManager.default.fileExists(atPath: url.path),
             "File should exist — evictIfNeeded should have skipped when well under limit")
     }
 
-    @Test("Appending beyond maxCount is silently ignored")
+    @Test("evicts down to the size limit when writes exceed it")
     func evictionFiringWhenOverLimit() throws {
         let cache = makeTempCache()
         let limit = VideoDiskCache.maxBytes
@@ -135,7 +134,7 @@ struct VideoDiskCacheTests {
         for i in 0..<22 {  // 22 MB → triggers real eviction
             cache.store(bigChunk, videoId: "big-\(i)", dataType: "chunk")
         }
-        Thread.sleep(forTimeInterval: 0.5)  // let all async writes land
+        cache.waitForPendingWrites()
         // After eviction, directory size should be at most maxBytes.
         let fm = FileManager.default
         let files = try fm.contentsOfDirectory(at: cache.cacheDir, includingPropertiesForKeys: [.fileSizeKey])
@@ -143,7 +142,6 @@ struct VideoDiskCacheTests {
             (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         }.reduce(0, +)
         #expect(totalSize <= limit, "Total size \(totalSize) should be ≤ \(limit) after eviction")
-        _ = limit  // silence warning
     }
 
     // MARK: - Miss returns nil

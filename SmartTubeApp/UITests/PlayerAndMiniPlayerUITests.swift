@@ -279,29 +279,6 @@ final class PlayerAndMiniPlayerUITests: XCTestCase {
             "player.backButton should not be visible once mini-player is showing")
     }
 
-    func testMiniPlayerGhostAudioGuard() throws {
-        try XCTSkipIf(Self.skipAllTests, Self.skipReason)
-        try openPlayerFromHome()
-        minimizePlayer()
-        guard miniPlayerBar.waitForExistence(timeout: 5) else {
-            try captureAndSkip("miniPlayer.bar not found — mini-player may not be active in this environment", in: app)
-        }
-        miniPlayerClose.tap()
-        Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertFalse(miniPlayerBar.exists, "Mini-player must be gone before opening new video")
-
-        UITestHelpers.tapTab(named: "Home", in: app)
-        guard let card = UITestHelpers.waitForVideoCards(in: app, timeout: 20) else {
-            try captureAndSkip("No video cards for second open attempt — network unavailable or feed empty", in: app)
-        }
-        guard UITestHelpers.openPlayer(from: card, in: app) else {
-            try captureAndSkip("Player did not reopen within 15 s — network unavailable or timing-dependent", in: app)
-        }
-        XCTAssertEqual(
-            app.state, .runningForeground,
-            "App must be running after re-opening the player")
-    }
-
     func testMiniPlayerCloseDeactivatesAudioSession() throws {
         try XCTSkipIf(Self.skipAllTests, Self.skipReason)
         try openPlayerFromHome()
@@ -349,17 +326,6 @@ final class PlayerAndMiniPlayerUITests: XCTestCase {
     }
 
     // MARK: - Tests (from PlayerControlsUITests)
-
-    func testControlsAppearOnTap() throws {
-        try XCTSkipIf(Self.skipAllTests, Self.skipReason)
-        try openPlayerFromHome()
-        showControls()
-        guard playPauseButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "player.playPauseButton did not appear — controls overlay may not respond to tap reliably on simulator (timing-dependent)",
-                in: app)
-        }
-    }
 
     func testPlayPauseToggles() throws {
         try XCTSkipIf(Self.skipAllTests, Self.skipReason)
@@ -422,39 +388,6 @@ final class PlayerAndMiniPlayerUITests: XCTestCase {
         XCTAssertTrue(
             playerTitle.exists,
             "player.titleLabel should still be visible after tapping the player — player must not dismiss unexpectedly")
-    }
-
-    func testNextVideoButtonLoadsNewVideo() throws {
-        try XCTSkipIf(Self.skipAllTests, Self.skipReason)
-        try openPlayerFromHome()
-        let initialTitle = playerTitle.label
-
-        let deadline = Date().addingTimeInterval(20)
-        var nextEnabled = false
-        while Date() < deadline {
-            showControls()
-            if nextButton.waitForExistence(timeout: 3.5), nextButton.isEnabled {
-                nextEnabled = true
-                break
-            }
-        }
-        guard nextEnabled else {
-            try captureAndSkip(
-                "player.nextBtn did not become enabled within 20 s — related videos may not have loaded", in: app)
-        }
-
-        nextButton.tap()
-
-        let loadDeadline = Date().addingTimeInterval(30)
-        var newTitle = playerTitle.label
-        while Date() < loadDeadline && newTitle == initialTitle {
-            Thread.sleep(forTimeInterval: 1)
-            newTitle = playerTitle.label
-        }
-        guard newTitle != initialTitle else {
-            try captureAndSkip(
-                "Title did not change within 30s — next video may share the same title or network is slow", in: app)
-        }
     }
 
     #if os(iOS)

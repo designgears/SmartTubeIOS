@@ -128,19 +128,6 @@ final class BotGuardPoTokenUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Verifies that adding the Option B pot= token extraction does not break the
-    /// normal WKWebView HLS playback path. If the play/pause button becomes enabled,
-    /// the manifest fetch did not 404 (the /pot/<token> URL encoding bug is fixed).
-    func testPlaybackSucceedsAfterOptionBChanges() throws {
-        try XCTSkipIf(Self.skipAllTests, Self.skipReason)
-
-        let ready = showControlsAndWaitEnabled(timeout: 6)
-        XCTAssertTrue(
-            ready,
-            "play/pause button did not become enabled — WKWebView HLS path may be broken by Option B changes "
-                + "(check log for 'failed to fetch master manifest' or 404 from /pot/ URL encoding bug)")
-    }
-
     /// Confirms playback is truly running by checking the player has not stalled
     /// (hittable play/pause button is available after controls re-appear).
     func testPlayerIsNotStalled() throws {

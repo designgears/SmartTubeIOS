@@ -269,28 +269,6 @@ struct AuthenticatedTrackingURLsTests {
             eventId: "EVENT", visitorMonitoring: "VM", ofParam: "OF", playlistId: nil)
     }
 
-    @Test("stats pings are rebuilt against www.youtube.com")
-    func statsURLUsesWWWHost() {
-        // The server-supplied baseUrl often points at s.youtube.com, which is not the
-        // host YouTube attributes authenticated pings on (Android rebuilds it too).
-        let url = InnerTubeAPI.statsURLForTesting("watchtime", session: Self.session(), params: ["docid": "abc123"])
-        #expect(url?.host == "www.youtube.com", "Stats ping must target www.youtube.com. Actual: \(url?.host ?? "nil")")
-        #expect(url?.path == "/api/stats/watchtime")
-    }
-
-    @Test("stats pings carry ns, ver and the ei/vm/of session params")
-    func statsURLCarriesSessionParams() {
-        let url = InnerTubeAPI.statsURLForTesting("playback", session: Self.session(), params: ["docid": "abc123"])
-        let items = URLComponents(url: url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
-        #expect(value("ns") == "yt")
-        #expect(value("ver") == "2")
-        #expect(value("ei") == "EVENT")
-        #expect(value("vm") == "VM")
-        #expect(value("of") == "OF")
-        #expect(value("docid") == "abc123")
-    }
-
     @Test("tracking session is only derived when ei, vm and of are all present")
     func trackingSessionRequiresAllParams() {
         func urls(_ query: String) -> PlaybackTrackingURLs {

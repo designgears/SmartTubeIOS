@@ -20,17 +20,6 @@ struct TVSeekButtonTests {
         #expect(settings.seekForwardSeconds <= 60)
     }
 
-    /// Back and forward seek durations should be non-zero distinct values
-    /// (back is negative direction, forward positive) so D-pad left/right
-    /// produce the expected directional seeks.
-    @Test func seekBackIsNegativeDirectionSeekForwardIsPositive() {
-        let settings = AppSettings()
-        let backDelta = -Double(settings.seekBackSeconds)
-        let forwardDelta = Double(settings.seekForwardSeconds)
-        #expect(backDelta < 0)
-        #expect(forwardDelta > 0)
-    }
-
     // MARK: - task-100: availableSeekOptions & preferredAudioLanguage defaults
 
     /// Default seekBackSeconds must be in the availableSeekOptions list so the

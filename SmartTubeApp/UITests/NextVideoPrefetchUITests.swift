@@ -159,14 +159,4 @@ final class NextVideoPrefetchUITests: XCTestCase {
         // Must find: "cache HIT: playerInfo (skipping network)" within ~200 ms
         // of "[load] load() called — id=jNQXAC9IVRw"
     }
-
-    func testPlayerReadyTimeFromQueueLaunch() throws {
-        let playerTitle = app.staticTexts["player.titleLabel"].firstMatch
-
-        measure(metrics: [XCTClockMetric()]) {
-            // The app is already launched in setUp. Measure how long until
-            // the player title appears (i.e. first video is loading).
-            _ = playerTitle.waitForExistence(timeout: 30)
-        }
-    }
 }

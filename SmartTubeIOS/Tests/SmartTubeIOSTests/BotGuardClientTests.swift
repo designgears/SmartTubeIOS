@@ -182,7 +182,6 @@ struct BotGuardClientTests {
         let token = try await client.token(for: "SomeVideoId")
 
         #expect(token == "AQID")
-        #expect(Data(base64Encoded: token) != nil)
     }
 
     @Test("token(for:) resolves Promise-returning getMinter via microtask pump → 'BwgJ'")

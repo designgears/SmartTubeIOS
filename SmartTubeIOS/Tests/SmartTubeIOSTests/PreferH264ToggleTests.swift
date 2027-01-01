@@ -7,9 +7,7 @@ import Testing
 //
 // Unit tests for the `preferH264` AppSettings property added in task #206.
 //
-// `PlaybackQualityManager.selectBestVideoFormat` behaviour (H.264 codec sorting) is
-// exercised via Xcode UI/integration tests — PlaybackQualityManager imports SmartTubeIOS
-// which depends on FirebaseCrashlytics and cannot be built in the headless SPM test target.
+// What the setting does to format selection is in PlaybackFormatSelectionTests.
 //
 // What is tested here (SmartTubeIOSCore only):
 //   1. AppSettings.preferH264 defaults to false.
@@ -33,14 +31,5 @@ struct PreferH264ToggleTests {
         let encoded = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
         #expect(decoded.preferH264 == true)
-    }
-
-    @Test("preferH264 = false round-trips through Codable")
-    func testPreferH264FalseCodableRoundTrip() throws {
-        var settings = AppSettings()
-        settings.preferH264 = false
-        let encoded = try JSONEncoder().encode(settings)
-        let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
-        #expect(decoded.preferH264 == false)
     }
 }

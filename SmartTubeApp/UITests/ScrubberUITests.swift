@@ -147,22 +147,10 @@ final class ScrubberUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Scrubs to 25 % of the seek bar and verifies the playback position advanced.
-    func testScrubTo25Percent() throws {
-        guard !skipThisTest else { throw XCTSkip(skipReason) }
-        try scrubAndAssert(toFraction: 0.25, label: "25%")
-    }
-
     /// Scrubs to 50 % of the seek bar and verifies the playback position advanced.
     func testScrubTo50Percent() throws {
         guard !skipThisTest else { throw XCTSkip(skipReason) }
         try scrubAndAssert(toFraction: 0.50, label: "50%")
-    }
-
-    /// Scrubs to 75 % of the seek bar and verifies the playback position advanced.
-    func testScrubTo75Percent() throws {
-        guard !skipThisTest else { throw XCTSkip(skipReason) }
-        try scrubAndAssert(toFraction: 0.75, label: "75%")
     }
 
     // MARK: - Shared scrub body

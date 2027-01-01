@@ -82,7 +82,7 @@ struct SearchViewModelFeedHideTests {
         vm.search()
         let deadline = Date().addingTimeInterval(2)
         while vm.results.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(5))
         }
         return vm
     }
@@ -157,7 +157,7 @@ struct ChannelViewModelFeedHideTests {
         vm.load(channelId: "ch_root")
         let deadline = Date().addingTimeInterval(2)
         while vm.videos.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(5))
         }
         return vm
     }
@@ -212,7 +212,7 @@ struct PlaylistViewModelFeedHideTests {
         vm.load(playlistId: "pl_test_123")
         let deadline = Date().addingTimeInterval(2)
         while vm.videos.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(5))
         }
         return vm
     }

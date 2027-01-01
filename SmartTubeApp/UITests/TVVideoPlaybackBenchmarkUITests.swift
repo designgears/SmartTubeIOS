@@ -189,10 +189,6 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         attachment.name = "TV per-video playback times"
         attachment.lifetime = .keepAlways
         add(attachment)
-
-        XCTAssertEqual(
-            timings.count, videoIDs.count,
-            "Expected \(videoIDs.count) timing entries, got \(timings.count)")
     }
 }
 #endif

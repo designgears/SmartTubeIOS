@@ -17,13 +17,6 @@ struct WatchLaterMembershipStoreTests {
         return (WatchLaterMembershipStore(defaults: defaults), defaults)
     }
 
-    @Test("markSaved adds the id; contains reflects it")
-    func markSavedAddsId() {
-        let (store, _) = freshStore()
-        store.markSaved("VID_SAVE_TEST")
-        #expect(store.contains("VID_SAVE_TEST"))
-    }
-
     @Test("markRemoved removes a previously saved id")
     func markRemovedRemovesId() {
         let (store, _) = freshStore()

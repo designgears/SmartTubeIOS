@@ -112,39 +112,6 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         )
     }
 
-    /// After dismissing the first video, navigating to a second video card
-    /// must open the player again without crashing or getting stuck.
-    func testSecondVideoPlaysAfterFirst() throws {
-        try waitForPlayer()
-
-        // Dismiss first player.
-        remote.press(.menu)
-        Thread.sleep(forTimeInterval: 2.0)
-
-        guard chipBar.waitForExistence(timeout: 8) else {
-            try captureAndSkip("home.chipBar did not reappear after dismissing first player", in: app)
-        }
-
-        // Navigate down to video list and select the next card.
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.select)
-
-        guard titleLabel.waitForExistence(timeout: 15) else {
-            try captureAndSkip(
-                "Second player did not open within 15 s — "
-                    + "home feed may have been empty or navigation did not reach a video card",
-                in: app
-            )
-        }
-
-        XCTAssertTrue(
-            titleLabel.exists,
-            "player.titleLabel must exist after opening second video — " + "player may be in a ghost/stuck state")
-    }
-
     /// After 8 seconds of playback, no activity indicator (loading spinner) must
     /// be visible. A persistent spinner indicates the playback pipeline is stalled.
     func testNoLoadingSpinnerAfterPlaybackStarts() throws {

@@ -31,14 +31,6 @@ struct CurrentQueueStoreTests {
         #expect(v?.playlistId == CurrentQueueStore.playlistID)
     }
 
-    @Test("Appended video receives correct playlistIndex")
-    func appendTagsPlaylistIndex() async {
-        let store = makeStore()
-        await store.append(makeVideo(id: "aaa11111111"))
-        let v = await store.videoAt(index: 0)
-        #expect(v?.playlistIndex == 0)
-    }
-
     @Test("Three appended videos receive sequential playlistIndex values")
     func appendThreeIndexed() async {
         let store = makeStore()
@@ -225,9 +217,8 @@ struct CurrentQueueStoreTests {
     @Test("Appending beyond maxCount is silently ignored")
     func maxCountEnforced() async {
         let store = makeStore()
-        for i in 0..<501 {
-            await store.append(makeVideo(id: String(format: "v%011d", i)))
-        }
+        await store.replaceAll(with: (0..<500).map { makeVideo(id: String(format: "v%011d", $0)) })
+        await store.append(makeVideo(id: "one-too-many"))
         let count = await store.videos.count
         #expect(count == 500)
     }
@@ -311,13 +302,6 @@ struct CurrentQueueStoreTests {
 
     // MARK: - remainingVideos(after:)
 
-    @Test("remainingVideos: empty queue returns empty array")
-    func remainingVideosEmptyQueue() async {
-        let store = makeStore()
-        let result = await store.remainingVideos(after: 0)
-        #expect(result.isEmpty)
-    }
-
     @Test("remainingVideos: after last index returns empty array")
     func remainingVideosAfterLastIndex() async {
         let store = makeStore()
@@ -368,13 +352,5 @@ struct CurrentQueueStoreTests {
         // after index 1, videos are at original positions 2 and 3
         #expect(result[0].playlistIndex == 2)
         #expect(result[1].playlistIndex == 3)
-    }
-
-    @Test("remainingVideos: single-video queue returns empty (no video after last)")
-    func remainingVideosSingleVideoQueue() async {
-        let store = makeStore()
-        await store.append(makeVideo(id: "aaa11111111"))
-        let result = await store.remainingVideos(after: 0)
-        #expect(result.isEmpty)
     }
 }

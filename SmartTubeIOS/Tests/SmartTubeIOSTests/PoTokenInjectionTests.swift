@@ -65,15 +65,6 @@ struct PoTokenInjectionTests {
         #expect(patched.hlsURL?.absoluteString == "https://rr1.googlevideo.com/videoplayback?pot=tok")
     }
 
-    @Test("applyingPoToken preserves nil hlsURL and dashURL")
-    func preservesNilURLs() {
-        let info = makeInfo(hlsURL: nil, dashURL: nil, formatURLs: [nil])
-        let patched = info.applyingPoToken("tok")
-        #expect(patched.hlsURL == nil)
-        #expect(patched.dashURL == nil)
-        #expect(patched.formats[0].url == nil)
-    }
-
     @Test("applyingPoToken preserves other PlayerInfo fields")
     func preservesOtherFields() {
         let hls = URL(string: "https://example.com/hls?x=1")!

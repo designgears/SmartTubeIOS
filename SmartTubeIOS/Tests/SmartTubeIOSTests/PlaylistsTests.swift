@@ -1,5 +1,4 @@
 import Foundation
-import OSLog
 import Testing
 
 @testable import SmartTubeIOSCore
@@ -134,29 +133,5 @@ struct PlaylistsTests {
         let api = InnerTubeAPI()
         let playlists = try await api.parsePlaylistsForTesting([:])
         #expect(playlists.isEmpty)
-    }
-
-    // MARK: - Reads the OS log written by parsePlaylists
-
-    @Test("parsePlaylists emits a log entry containing the playlist count")
-    func logEntryContainsPlaylistCount() async throws {
-        // Snapshot the log position before the call so we only read new entries.
-        let before = Date()
-
-        let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
-
-        // Give the logging subsystem a moment to flush the entry.
-        try await Task.sleep(for: .milliseconds(200))
-
-        let store = try OSLogStore(scope: .currentProcessIdentifier)
-        let position = store.position(date: before)
-        let entries = try store.getEntries(at: position)
-            .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.subsystem == appSubsystem && $0.category == "InnerTube" }
-
-        let countMessage = "\(playlists.count) playlists"
-        let matched = entries.contains { $0.composedMessage.contains(countMessage) }
-        #expect(matched, "Expected a log entry containing '\(countMessage)'")
     }
 }

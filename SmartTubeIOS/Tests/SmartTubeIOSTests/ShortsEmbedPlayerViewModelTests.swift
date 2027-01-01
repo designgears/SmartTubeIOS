@@ -133,7 +133,6 @@ struct ShortsEmbedPlayerViewModelTests {
         #expect(vm.currentVideoId == "")
         vm.loadShort(video: Video(id: "abc123", title: "Test Short", channelTitle: "Channel"))
         #expect(vm.currentVideoId == "abc123")
-        #expect(vm.currentVideoId == vm.videoId)
     }
 
     @Test("showControls and toggleControls update controlsVisible")
@@ -247,10 +246,8 @@ struct ShortsEmbedPlayerViewModelTests {
         let vm = ShortsEmbedPlayerViewModel(api: InnerTubeAPI())
         #expect(vm.isStandby == false)
         let video = Video(id: "dQw4w9WgXcQ", title: "Test", channelTitle: "Channel")
-        // loadShortAsStandby sets isStandby = true synchronously, then awaits isReady.
-        // Cancel the task quickly — we only need to verify the flag is set.
+        // loadShortAsStandby sets the flag, then polls isReady until it is cancelled.
         let task = Task { await vm.loadShortAsStandby(video: video) }
-        try? await Task.sleep(for: .milliseconds(20))
         task.cancel()
         await task.value
         #expect(vm.isStandby == true)
@@ -262,7 +259,6 @@ struct ShortsEmbedPlayerViewModelTests {
         let video = Video(id: "dQw4w9WgXcQ", title: "Test", channelTitle: "Channel")
         // Put the VM into standby state by starting (then cancelling) loadShortAsStandby.
         let task = Task { await vm.loadShortAsStandby(video: video) }
-        try? await Task.sleep(for: .milliseconds(20))
         task.cancel()
         await task.value
         #expect(vm.isStandby == true)

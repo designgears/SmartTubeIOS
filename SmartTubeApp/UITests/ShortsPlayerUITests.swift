@@ -58,67 +58,10 @@ final class ShortsPlayerUITests: XCTestCase {
         app.launch()
     }
 
-    /// Direct-launch: `ShortsPlayerView` with specific real YouTube Short IDs.
-    /// InnerTubeAPI fetches real streams — use when testing playback behavior.
-    private func launchWithRealShorts(ids: [String]) {
-        app.launchArguments = [
-            "--uitesting", "--uitesting-shorts",
-            "--uitesting-shorts-ids=\(ids.joined(separator: ","))",
-        ]
-        app.launch()
-    }
-
-    /// Full-app launch with the complete navigation stack and real Home feed.
-    /// Use only for tests that verify the navigation path to the player.
-    private func launchFullApp() {
-        app.launchArguments = ["--uitesting", "--uitesting-enable-shorts"]
-        app.launch()
-    }
-
     // MARK: - Helpers
 
     private var indexLabel: XCUIElement {
         app.staticTexts["shorts.indexLabel"].firstMatch
-    }
-
-    /// Navigates Home → Shorts chip → taps the first Short card.
-    /// Requires `launchFullApp()` to have been called first.
-    private func openFirstShortViaNavigation() throws {
-        UITestHelpers.tapTab(named: "Home", in: app)
-
-        let chipBar = app.scrollViews["home.chipBar"]
-        XCTAssertTrue(chipBar.waitForExistence(timeout: 10), "home.chipBar must appear on Home tab")
-
-        let shortsChip = chipBar.buttons["Shorts"]
-        guard shortsChip.waitForExistence(timeout: 5) else {
-            XCTFail("Shorts chip not found — section may be disabled")
-            return
-        }
-        UITestHelpers.scrollChipIntoView(shortsChip, in: chipBar, app: app)
-        shortsChip.tap()
-
-        // Wait for the Shorts section feed ScrollView before querying cards.
-        // Without this guard the predicate below can match stale Home-feed cards
-        // still in the accessibility tree during the section-switch animation.
-        let sectionFeed = app.descendants(matching: .any)["home.sectionContainer"]
-        guard sectionFeed.waitForExistence(timeout: 20) else {
-            try captureAndSkip(
-                "Shorts section feed did not appear within 20 s — network unavailable or Shorts empty", in: app)
-        }
-
-        let feedPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cards = app.descendants(matching: .any).matching(feedPredicate)
-        let feedLoaded = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "count > 0"),
-            object: cards)
-        guard XCTWaiter().wait(for: [feedLoaded], timeout: 10) == .completed else {
-            try captureAndSkip("Shorts feed did not load within 10 s — network unavailable or Shorts empty", in: app)
-        }
-
-        cards.firstMatch.tap()
-        XCTAssertTrue(
-            indexLabel.waitForExistence(timeout: 15),
-            "shorts.indexLabel must appear after tapping a Short")
     }
 
     /// Performs a swipe-up gesture on the Shorts player.
@@ -135,36 +78,9 @@ final class ShortsPlayerUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    /// Taps the Shorts player until the controls overlay becomes visible.
-    /// Uses `shorts.backButton` (a Button inside the overlay) as the visibility
-    /// proxy — VStack containers with accessibilityIdentifier are transparent in
-    /// the XCTest accessibility tree and cannot be found directly.
-    private func showShortsControls() {
-        let backButton = app.buttons["shorts.backButton"]
-        for _ in 0..<5 {
-            if backButton.exists { return }
-            // Use window-element tap — reliably triggers UITapGestureRecognizer
-            // in SwipeGestureOverlay; coordinate-based taps are unreliable here.
-            app.windows.firstMatch.tap()
-            Thread.sleep(forTimeInterval: 1.5)
-        }
-    }
-
     // MARK: - Tests
 
     // ── Navigation tests ──────────────────────────────────────────────────────
-
-    /// Verifies that ShortsPlayerView opens and shows the index badge.
-    /// Uses direct-launch with real Short IDs to avoid auth dependency on parallel clone simulators.
-    func testShortsPlayerOpensFromHomeChip() throws {
-        launchWithRealShorts(ids: Self.knownGoodShortIDs)
-        guard indexLabel.waitForExistence(timeout: 20) else {
-            try captureAndSkip("Shorts player did not appear — network unavailable or Short IDs may be stale", in: app)
-        }
-        XCTAssertTrue(
-            indexLabel.exists,
-            "shorts.indexLabel should be visible when ShortsPlayerView is open")
-    }
 
     /// Verifies the back button in the Shorts player is tappable and does not crash the app.
     /// Uses direct-launch with real Short IDs to avoid auth dependency on parallel clone simulators.
@@ -264,35 +180,4 @@ final class ShortsPlayerUITests: XCTestCase {
     }
 
     // ── Direct-launch with real video — network required ─────────────────────
-
-    /// Verifies no error banner appears when a real Short loads.
-    /// Tries each ID in `knownGoodShortIDs` in order; the first one that loads
-    /// without an error banner passes the test. If all IDs show errors the test
-    /// skips with guidance to update the array.
-    func testNoErrorBannerOnShortsOpen() throws {
-        guard !Self.knownGoodShortIDs.isEmpty else {
-            try captureAndSkip("knownGoodShortIDs is empty — add at least one valid Short ID", in: app)
-        }
-        var lastError = "unknown"
-        for shortID in Self.knownGoodShortIDs {
-            app.terminate()
-            launchWithRealShorts(ids: [shortID])
-            guard indexLabel.waitForExistence(timeout: 20) else {
-                // Network unavailable — cannot determine if ID is valid; skip the whole test.
-                try captureAndSkip("Shorts player did not appear for '\(shortID)' — network unavailable", in: app)
-            }
-            Thread.sleep(forTimeInterval: 5)
-            let banner = app.staticTexts["shorts.errorBanner"].firstMatch
-            if !banner.exists {
-                return  // This ID loaded successfully.
-            }
-            // Video is stale (deleted, private, or region-locked). Try next ID.
-            lastError = banner.label
-        }
-        try captureAndSkip(
-            "All \(Self.knownGoodShortIDs.count) short IDs show errors — update knownGoodShortIDs in ShortsPlayerUITests.swift. "
-                + "Last error for '\(Self.knownGoodShortIDs.last ?? "")': '\(lastError)'",
-            in: app
-        )
-    }
 }

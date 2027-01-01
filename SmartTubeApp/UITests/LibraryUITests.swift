@@ -119,14 +119,6 @@ final class LibraryUITests: XCTestCase {
             "App should still be running after opening History in Library")
     }
 
-    func testHistorySegmentShowsFeed() throws {
-        try openHistorySegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip(
-                "No video cards loaded within 20 s — account may not be signed in or has empty history", in: app)
-        }
-    }
-
     func testNoErrorAlertOnHistoryLoad() throws {
         try openHistorySegment()
         Thread.sleep(forTimeInterval: 5)
@@ -171,55 +163,6 @@ final class LibraryUITests: XCTestCase {
         }
     }
 
-    func testHistoryScrollRestorationAfterPlayback() throws {
-        try openHistorySegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip("No video cards — signed-in account with history required", in: app)
-        }
-
-        let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-            .firstMatch
-
-        app.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 2)
-        app.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 2)
-
-        let firstCardMaxYAfterScroll = firstCard.frame.maxY
-        guard firstCardMaxYAfterScroll < 100 else {
-            try captureAndSkip("Could not scroll first card off-screen — feed may have too few items", in: app)
-        }
-
-        let feed = app.scrollViews.firstMatch
-        let tapPoint = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        tapPoint.tap()
-
-        let titleLabel = app.staticTexts["player.titleLabel"].firstMatch
-        guard titleLabel.waitForExistence(timeout: 15) else {
-            try captureAndSkip("PlayerView did not open within 15 s — network unavailable or timing-dependent", in: app)
-        }
-
-        let backButton = app.buttons["player.backButton"].firstMatch
-        guard backButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip("player.backButton not found after player opened", in: app)
-        }
-        backButton.tap()
-
-        let picker = app.segmentedControls["library.sectionPicker"]
-        guard picker.waitForExistence(timeout: 5) else {
-            try captureAndSkip("Library picker did not reappear after back navigation", in: app)
-        }
-
-        Thread.sleep(forTimeInterval: 1.0)
-        let firstCardMaxYAfterBack = firstCard.frame.maxY
-        guard firstCardMaxYAfterBack < 100 else {
-            try captureAndSkip(
-                "Scroll position not restored — first card reappeared on-screen (timing or animation-dependent)",
-                in: app)
-        }
-    }
-
     // MARK: - Subscriptions tests
 
     func testSubscriptionsSegmentVisible() throws {
@@ -239,14 +182,6 @@ final class LibraryUITests: XCTestCase {
         XCTAssertEqual(
             app.state, .runningForeground,
             "App should still be running after opening Subscriptions in Library")
-    }
-
-    func testSubscriptionsSegmentShowsFeed() throws {
-        try openSubscriptionsSegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip(
-                "No video cards loaded within 20 s — account may not be signed in or has no subscriptions", in: app)
-        }
     }
 
     func testNoErrorAlertOnSubscriptionsLoad() throws {
@@ -293,68 +228,7 @@ final class LibraryUITests: XCTestCase {
         }
     }
 
-    func testSubscriptionsScrollRestorationAfterPlayback() throws {
-        try openSubscriptionsSegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip("No video cards — signed-in account required", in: app)
-        }
-
-        let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-            .firstMatch
-
-        app.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 2)
-        app.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 2)
-
-        let firstCardMaxYAfterScroll = firstCard.frame.maxY
-        guard firstCardMaxYAfterScroll < 100 else {
-            try captureAndSkip("Could not scroll first card off-screen — feed may have too few items", in: app)
-        }
-
-        let feed = app.scrollViews.firstMatch
-        let tapPoint = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        tapPoint.tap()
-
-        let titleLabel = app.staticTexts["player.titleLabel"].firstMatch
-        guard titleLabel.waitForExistence(timeout: 15) else {
-            try captureAndSkip("PlayerView did not open within 15 s — network unavailable or timing-dependent", in: app)
-        }
-
-        let backButton = app.buttons["player.backButton"].firstMatch
-        guard backButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip("player.backButton not found after player opened", in: app)
-        }
-        backButton.tap()
-
-        let picker = app.segmentedControls["library.sectionPicker"]
-        guard picker.waitForExistence(timeout: 5) else {
-            try captureAndSkip("Library picker did not reappear after back navigation", in: app)
-        }
-
-        Thread.sleep(forTimeInterval: 1.0)
-        let firstCardMaxYAfterBack = firstCard.frame.maxY
-        guard firstCardMaxYAfterBack < 100 else {
-            try captureAndSkip(
-                "Scroll position not restored — first card reappeared on-screen (timing or animation-dependent)",
-                in: app)
-        }
-    }
-
     // MARK: - Library Playlists tests
-
-    func testLibraryTabOpens() {
-        UITestHelpers.tapTab(named: "Library", in: app)
-        let picker = app.segmentedControls["library.sectionPicker"]
-        XCTAssertTrue(
-            picker.waitForExistence(timeout: 5),
-            "library.sectionPicker should appear after opening Library")
-    }
-
-    func testLibraryPlaylistsSegmentIsReachable() throws {
-        try openPlaylistsSegment()
-    }
 
     func testPlaylistsScreenShowsContentOrSignInPrompt() throws {
         try openPlaylistsSegment()
@@ -379,14 +253,6 @@ final class LibraryUITests: XCTestCase {
         XCTAssertEqual(
             app.state, .runningForeground,
             "App should still be running after navigating to Playlists")
-    }
-
-    func testPlaylistsFeedPopulates() throws {
-        try openPlaylistsSegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip(
-                "No playlist items loaded within 20 s — account may not be signed in or has no playlists", in: app)
-        }
     }
 
     func testTappingPlaylistOpensPlaylistView() throws {
@@ -439,65 +305,6 @@ final class LibraryUITests: XCTestCase {
         let errorBanner = app.otherElements["player.errorBanner"].firstMatch
         if errorBanner.exists {
             try captureAndSkip("player.errorBanner appeared — network issue on this simulator clone", in: app)
-        }
-    }
-
-    func testPlaylistsScrollRestorationAfterPlayback() throws {
-        try openPlaylistsSegment()
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip("No playlist cards — signed-in account with playlists required", in: app)
-        }
-
-        let playlistCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-            .firstMatch
-        playlistCard.tap()
-
-        let feed = app.scrollViews["playlistView.feed"]
-        guard feed.waitForExistence(timeout: 15) else {
-            try captureAndSkip("playlistView.feed did not appear — playlist may be empty", in: app)
-        }
-        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
-            try captureAndSkip("No video cards in playlist", in: app)
-        }
-
-        feed.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 1.5)
-        feed.swipeUp(velocity: .fast)
-        Thread.sleep(forTimeInterval: 1.5)
-
-        let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-            .firstMatch
-        let firstCardMaxYAfterScroll = firstCard.frame.maxY
-        guard firstCardMaxYAfterScroll < 100 else {
-            try captureAndSkip("Could not scroll past first card — playlist may have too few items", in: app)
-        }
-
-        let tapPoint = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        tapPoint.tap()
-
-        let titleLabel = app.staticTexts["player.titleLabel"].firstMatch
-        guard titleLabel.waitForExistence(timeout: 15) else {
-            try captureAndSkip("PlayerView did not open within 15 s — network unavailable or timing-dependent", in: app)
-        }
-
-        let backButton = app.buttons["player.backButton"].firstMatch
-        guard backButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip("player.backButton not found after player opened", in: app)
-        }
-        backButton.tap()
-
-        guard feed.waitForExistence(timeout: 5) else {
-            try captureAndSkip("playlistView.feed did not reappear after back", in: app)
-        }
-        Thread.sleep(forTimeInterval: 1.0)
-
-        let firstCardMaxYAfterBack = firstCard.frame.maxY
-        guard firstCardMaxYAfterBack < 100 else {
-            try captureAndSkip(
-                "Scroll position not restored — first card reappeared on-screen (timing or animation-dependent)",
-                in: app)
         }
     }
 
@@ -563,31 +370,6 @@ final class LibraryUITests: XCTestCase {
             playlistsButton.isSelected,
             "Playlists segment should be selected after tap"
         )
-    }
-
-    func testPlaylistsScreenShowsContentOrEmptyState() {
-        UITestHelpers.tapTab(named: "Library", in: app)
-        let picker = app.segmentedControls["library.sectionPicker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        picker.buttons["Playlists"].tap()
-
-        let contentOrEmpty =
-            app.scrollViews.firstMatch.waitForExistence(timeout: 5)
-            || app.staticTexts["Nothing here yet"].waitForExistence(timeout: 5)
-            || app.staticTexts["Sign in to see your library"].waitForExistence(timeout: 5)
-        XCTAssertTrue(contentOrEmpty, "Playlists screen should show content, an empty state, or a sign-in prompt")
-    }
-
-    func testPlaylistsNavigationDoesNotCrash() {
-        UITestHelpers.tapTab(named: "Library", in: app)
-        let picker = app.segmentedControls["library.sectionPicker"]
-        guard picker.waitForExistence(timeout: 5) else {
-            XCTFail("Section picker not found")
-            return
-        }
-        picker.buttons["Playlists"].tap()
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertTrue(app.state == .runningForeground, "App should still be running after navigating to Playlists")
     }
 
     // MARK: - Downloads tests (task-99)

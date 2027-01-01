@@ -68,13 +68,6 @@ struct AudioOnlyModeTests {
         #expect(settings.audioOnlyMode == false)
     }
 
-    @Test("audioOnlyMode can be enabled")
-    func audioOnlyModeEnabled() {
-        var settings = AppSettings()
-        settings.audioOnlyMode = true
-        #expect(settings.audioOnlyMode == true)
-    }
-
     // MARK: - PlayerInfo.bestAdaptiveAudioURL
 
     @Test("bestAdaptiveAudioURL returns URL when audio/mp4 format present")

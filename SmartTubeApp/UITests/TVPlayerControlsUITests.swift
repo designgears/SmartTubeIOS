@@ -94,22 +94,6 @@ final class TVPlayerControlsUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The play/pause button must be in the accessibility tree when controls are visible.
-    func testPlayPauseButtonExistsInControls() throws {
-        try waitForMoreMenu()
-        // Close the more menu so the controls layer becomes accessible.
-        remote.press(.menu)
-        Thread.sleep(forTimeInterval: 0.8)
-        // Press playPause to ensure controls are visible.
-        remote.press(.playPause)
-        Thread.sleep(forTimeInterval: 0.5)
-        let btn = element(identifier: "player.playPauseButton")
-        guard btn.waitForExistence(timeout: 8) else {
-            try captureAndSkip("player.playPauseButton not found after showing controls", in: app)
-        }
-        XCTAssertTrue(btn.exists, "player.playPauseButton must be in the accessibility tree")
-    }
-
     /// Highlighted center transport controls must not overlap.
     func testCenterTransportControlsDoNotOverlap() throws {
         try waitForMoreMenu()
@@ -138,59 +122,6 @@ final class TVPlayerControlsUITests: XCTestCase {
             110,
             "Play/pause and fast-forward are too close when highlighted"
         )
-    }
-
-    /// The next-video button must be in the accessibility tree when controls are visible.
-    func testNextVideoButtonExistsInControls() throws {
-        try waitForMoreMenu()
-        // Close the more menu so the controls layer becomes accessible.
-        remote.press(.menu)
-        Thread.sleep(forTimeInterval: 0.8)
-        // Press playPause to ensure controls are visible.
-        remote.press(.playPause)
-        Thread.sleep(forTimeInterval: 0.5)
-        let btn = element(identifier: "player.nextBtn")
-        guard btn.waitForExistence(timeout: 8) else {
-            try captureAndSkip("player.nextBtn not found after showing controls", in: app)
-        }
-        XCTAssertTrue(btn.exists, "player.nextBtn must be in the accessibility tree")
-    }
-
-    /// The quality row must be present in the more menu.
-    func testQualityRowVisibleInMoreMenu() throws {
-        try waitForMoreMenu()
-        let row = element(identifier: "player.moreMenu.qualityRow")
-        XCTAssertTrue(row.exists, "player.moreMenu.qualityRow must appear in the more menu")
-    }
-
-    /// Pressing select on the quality row must open the quality picker.
-    func testQualityPickerOpensFromMoreMenu() throws {
-        try waitForMoreMenu()
-        let qualityRow = element(identifier: "player.moreMenu.qualityRow")
-        guard qualityRow.exists else {
-            try captureAndSkip("player.moreMenu.qualityRow not found — cannot open quality picker", in: app)
-        }
-        // Navigate down from the speed row (which has prefersDefaultFocus) until the
-        // quality row has focus. The row position varies with auth/network state.
-        var reached = false
-        for _ in 0..<4 {
-            remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.4)
-            if qualityRow.hasFocus {
-                reached = true
-                break
-            }
-        }
-        guard reached else {
-            try captureAndSkip("quality row did not receive focus after 4 down presses", in: app)
-        }
-        remote.press(.select)
-        Thread.sleep(forTimeInterval: 1.0)
-        let picker = element(identifier: "player.qualityPicker")
-        guard picker.waitForExistence(timeout: 8) else {
-            try captureAndSkip("player.qualityPicker did not appear after selecting quality row", in: app)
-        }
-        XCTAssertTrue(picker.exists, "player.qualityPicker must appear after selecting the quality row")
     }
 
     /// After opening the quality picker, pressing Menu must dismiss it and leave the player open.
@@ -224,26 +155,6 @@ final class TVPlayerControlsUITests: XCTestCase {
             element(identifier: "player.qualityPicker").exists,
             "player.qualityPicker must be gone after pressing Menu")
         XCTAssertTrue(titleLabel.exists, "player.titleLabel must still exist after dismissing quality picker")
-    }
-
-    /// The captions row must be present in the more menu (or skip if video has no captions).
-    func testCaptionsRowVisibleInMoreMenu() throws {
-        try waitForMoreMenu()
-        let row = element(identifier: "player.moreMenu.captionsRow")
-        guard row.waitForExistence(timeout: 5) else {
-            try captureAndSkip("player.moreMenu.captionsRow not found — video may not have captions", in: app)
-        }
-        XCTAssertTrue(row.exists, "player.moreMenu.captionsRow must appear for a video with captions")
-    }
-
-    /// The audio track row must be present in the more menu (or skip if video has one track).
-    func testAudioTrackRowVisibleInMoreMenu() throws {
-        try waitForMoreMenu()
-        let row = element(identifier: "player.moreMenu.audioTrackRow")
-        guard row.waitForExistence(timeout: 5) else {
-            try captureAndSkip("player.moreMenu.audioTrackRow not found — video may have only one audio track", in: app)
-        }
-        XCTAssertTrue(row.exists, "player.moreMenu.audioTrackRow must appear for a video with multiple audio tracks")
     }
 
     /// The audio-only row must be present in the more menu.

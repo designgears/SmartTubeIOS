@@ -121,6 +121,11 @@ final class VideoDiskCache: @unchecked Sendable {
 
     // MARK: - Helpers
 
+    /// Returns once every write queued so far is on disk (tests only).
+    func waitForPendingWrites() {
+        queue.sync {}
+    }
+
     func fileURL(videoId: String, dataType: String) -> URL {
         // Sanitise to prevent path traversal: replace '/' and '..' with '_'
         let safeId =

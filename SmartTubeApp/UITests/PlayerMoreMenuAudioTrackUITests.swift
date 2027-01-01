@@ -139,46 +139,6 @@ final class PlayerMoreMenuAudioTrackUITests: XCTestCase {
         dismissMoreMenu()
     }
 
-    /// Tapping the audio track row in the overflow menu must open the audio track picker sheet.
-    func testTappingAudioTrackRowOpensPicker() throws {
-        app.launchArguments = [
-            "--uitesting",
-            "--uitesting-disable-tos-player-on-ios",
-            "--uitesting-deeplink-video=\(Self.multiTrackVideoID)",
-        ]
-        app.launch()
-
-        guard app.staticTexts["player.titleLabel"].firstMatch.waitForExistence(timeout: 20) else {
-            try captureAndSkip(
-                "Player did not open for \(Self.multiTrackVideoID) within 20s — " + "network unavailable",
-                in: app
-            )
-        }
-
-        guard waitForPlaybackReady(timeout: 40) else {
-            try captureAndSkip(
-                "Playback did not become ready within 40s for \(Self.multiTrackVideoID)",
-                in: app
-            )
-        }
-
-        guard let audioRow = openMoreMenuAndFindAudioRow() else {
-            try captureAndSkip(
-                "player.moreMenu.audioTrackRow not found — cannot test picker open. "
-                    + "See testAudioTrackRowAppearsInOverflowMenuForMultiTrackVideo for details.",
-                in: app
-            )
-        }
-
-        audioRow.tap()
-
-        let picker = app.otherElements["player.audioTrackPicker"].firstMatch
-        XCTAssertTrue(
-            picker.waitForExistence(timeout: 5),
-            "player.audioTrackPicker must appear after tapping the audio track row in the overflow menu"
-        )
-    }
-
     // MARK: - Helpers
 
     /// Polls until the play/pause button is both present and enabled (playback ready).

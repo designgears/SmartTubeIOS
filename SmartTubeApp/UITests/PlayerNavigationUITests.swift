@@ -124,14 +124,6 @@ final class PlayerLiveSwipeUITests: XCTestCase {
         }
         let initialTitle = titleLabel.label
 
-        // Wait for related videos to load (hasNext becomes true).
-        // We poll the "next track" button becoming enabled as the signal.
-        let nextButton = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS 'forward' OR identifier CONTAINS 'next'")
-        ).firstMatch
-        // Give up to 10 s for related videos to arrive; swipe regardless.
-        _ = nextButton.waitForExistence(timeout: 10)
-
         // Swipe left → should advance to the next related video.
         swipeLeft()
         // Allow up to 5 s for the new video to load and the title to update.

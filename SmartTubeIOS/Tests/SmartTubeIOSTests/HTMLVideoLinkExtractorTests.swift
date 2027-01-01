@@ -104,22 +104,6 @@ struct HTMLVideoLinkExtractorTests {
         #expect(url?.absoluteString == watchURL)
     }
 
-    @Test("JSON-LD with non-YouTube url is ignored")
-    func jsonLDNonYouTube() {
-        let html = """
-            <script type="application/ld+json">
-            {"url":"https://example.com/video"}
-            </script>
-            """
-        // extractURL returns a URL but YouTubeLinkHandler won't find a videoID
-        // — this is tested at the resolver level, not here
-        let url = HTMLVideoLinkExtractor.extractURL(from: html)
-        // url may be non-nil but should be https://example.com/video — not a YouTube URL
-        if let url {
-            #expect(YouTubeLinkHandler.videoID(from: url) == nil)
-        }
-    }
-
     // MARK: - Strategy 5: embed iframe
 
     @Test("YouTube embed iframe src is converted to watch URL")

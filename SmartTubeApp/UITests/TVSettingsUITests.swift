@@ -45,20 +45,6 @@ final class TVSettingsUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The sign-in button must appear in Settings when the user is not signed in.
-    func testSignInButtonVisibleWhenSignedOut() throws {
-        let signInButton = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'settings.signInButton'"))
-            .firstMatch
-        guard signInButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "settings.signInButton not found — device may already be signed in (expected a signed-out state for this test)",
-                in: app
-            )
-        }
-        XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
-    }
-
     /// The Hide Shorts toggle must be in the accessibility tree.
     func testHideShortsToggleExists() {
         let toggle = app.descendants(matching: .any)
@@ -111,21 +97,6 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(
             button.waitForExistence(timeout: 10),
             "settings.resetAllButton must be in the accessibility tree"
-        )
-    }
-
-    /// Regression test for #149: the Settings tab must open on the first select press.
-    /// Before the fix, MainTVTabView used an unbound TabView which made the tvOS focus
-    /// engine require two presses — the first focused the tab, the second activated it.
-    func testSettingsTabOpensSingleSelectPress() throws {
-        // setUpWithError already calls openSettings() which presses select exactly once.
-        // If the sentinel was found (setup succeeded), Settings opened on a single press.
-        let sentinel = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'settings.resetAllButton'"))
-            .firstMatch
-        XCTAssertTrue(
-            sentinel.waitForExistence(timeout: 10),
-            "#149 regression: Settings tab must open after a single select press, not two"
         )
     }
 }

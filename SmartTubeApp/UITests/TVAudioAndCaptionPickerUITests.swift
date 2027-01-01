@@ -104,29 +104,6 @@ final class TVAudioAndCaptionPickerUITests: XCTestCase {
 
     // MARK: - Audio-Only Tests
 
-    /// Selecting audio-only mode from the more menu triggers the audio-only overlay.
-    func testAudioOnlyOverlayAppearsWhenEnabled() throws {
-        try waitForMoreMenu()
-        guard focusMoreMenuRow(identifier: "player.moreMenu.audioOnlyRow") else {
-            try captureAndSkip(
-                "player.moreMenu.audioOnlyRow did not receive focus after 12 down presses",
-                in: app
-            )
-        }
-        remote.press(.select)
-        // loadAudioOnlyItemIfEnabled is async; 8 s matches the iOS pattern.
-        Thread.sleep(forTimeInterval: 8.0)
-        guard audioOnlyOverlay.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "player.audioOnlyOverlay did not appear after enabling audio-only mode",
-                in: app
-            )
-        }
-        XCTAssertTrue(
-            audioOnlyOverlay.exists,
-            "player.audioOnlyOverlay must appear when audio-only mode is enabled")
-    }
-
     /// After enabling audio-only mode, disabling it via the more menu removes the overlay.
     func testAudioOnlyOverlayDisappearsWhenDisabled() throws {
         // Step 1: Enable audio-only.
@@ -209,36 +186,6 @@ final class TVAudioAndCaptionPickerUITests: XCTestCase {
 
     // MARK: - Caption Picker Tests
 
-    /// Selecting the captions row in the more menu opens the caption picker.
-    func testCaptionPickerOpensFromMoreMenu() throws {
-        try waitForMoreMenu()
-        let captionsRow = element(identifier: "player.moreMenu.captionsRow")
-        guard captionsRow.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "player.moreMenu.captionsRow not found — video may have no captions",
-                in: app
-            )
-        }
-        guard focusMoreMenuRow(identifier: "player.moreMenu.captionsRow") else {
-            try captureAndSkip(
-                "player.moreMenu.captionsRow did not receive focus after 12 down presses",
-                in: app
-            )
-        }
-        remote.press(.select)
-        Thread.sleep(forTimeInterval: 1.0)
-        let picker = element(identifier: "player.captionPicker")
-        guard picker.waitForExistence(timeout: 8) else {
-            try captureAndSkip(
-                "player.captionPicker did not appear after selecting captions row",
-                in: app
-            )
-        }
-        XCTAssertTrue(
-            picker.exists,
-            "player.captionPicker must appear after selecting captions row")
-    }
-
     /// After opening the caption picker, pressing Menu dismisses it and leaves the player open.
     func testCaptionPickerDismissesWithMenu() throws {
         try waitForMoreMenu()
@@ -317,36 +264,6 @@ final class TVAudioAndCaptionPickerUITests: XCTestCase {
     }
 
     // MARK: - Audio Track Picker Tests
-
-    /// Selecting the audio-track row in the more menu opens the audio track picker.
-    func testAudioTrackPickerOpensFromMoreMenu() throws {
-        try waitForMoreMenu()
-        let audioTrackRow = element(identifier: "player.moreMenu.audioTrackRow")
-        guard audioTrackRow.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "player.moreMenu.audioTrackRow not found — video may have only one audio track",
-                in: app
-            )
-        }
-        guard focusMoreMenuRow(identifier: "player.moreMenu.audioTrackRow") else {
-            try captureAndSkip(
-                "player.moreMenu.audioTrackRow did not receive focus after 12 down presses",
-                in: app
-            )
-        }
-        remote.press(.select)
-        Thread.sleep(forTimeInterval: 1.0)
-        let picker = element(identifier: "player.audioTrackPicker")
-        guard picker.waitForExistence(timeout: 8) else {
-            try captureAndSkip(
-                "player.audioTrackPicker did not appear after selecting audio-track row",
-                in: app
-            )
-        }
-        XCTAssertTrue(
-            picker.exists,
-            "player.audioTrackPicker must appear after selecting audio-track row")
-    }
 
     /// After opening the audio track picker, pressing Menu dismisses it and leaves the player open.
     func testAudioTrackPickerDismissesWithMenu() throws {
