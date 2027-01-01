@@ -9,9 +9,12 @@ permissions: { contents: read }
 # one, and a formatting slip no longer hides whether the tests pass.
 # Nothing is cached: the package has no dependencies, and moving .build around costs more than
 # it saves.
+#
+# The Mac jobs use Intel runners because those start within seconds. GitHub is short of Apple Silicon
+# ones: on 2027-01-01 jobs for them waited 10 minutes, or were dropped after 15 without running.
 env:
   # Xcode on the macos-26 image. Bump on purpose, and check it is listed in
-  # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+  # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md
   DEVELOPER_DIR: /Applications/Xcode_26.6.app
 
 jobs:
@@ -33,7 +36,7 @@ jobs:
 
   unit:
     name: Unit tests
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +46,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.platform }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     strategy:
       fail-fast: false
