@@ -36,7 +36,6 @@ runtimes on x86-64 Linux). No Mac is involved.
 
 - x86Sim can't decode video yet (YouTube's and Twitch's HLS both fail with "Cannot Decode"):
   check playback on the Apple TV.
-- One unit test reads the app's log back through `OSLogStore` and fails in x86Sim only.
 - Installing on an Apple TV goes through pymobiledevice3's `tunneld`, run once as a root
   service (omarchy-apple-dev's `tools/systemd/pymobiledevice3-tunneld.service.in`); after that,
   installs and `developer dvt launch` run as your user with `--tunnel` and the TV's hardware

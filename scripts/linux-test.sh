@@ -4,9 +4,6 @@
 # Testing tests too. The device must be running (x86sim start / the launcher).
 #
 #   X86SIM_ROOT=/path/to/x86sim scripts/linux-test.sh [X86SIM_DEVICE]
-#
-# Known difference from the Mac: "parsePlaylists emits a log entry…" reads the app's log back
-# through OSLogStore, which x86sim doesn't answer the same way.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 x86sim="${X86SIM_ROOT:?set X86SIM_ROOT to the x86sim checkout}"
