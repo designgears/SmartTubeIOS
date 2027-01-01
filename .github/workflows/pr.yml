@@ -43,6 +43,10 @@ jobs:
       - name: Install tools
         run: scripts/ci-install-tools.sh just
       - run: just test-unit
+        timeout-minutes: 12
+      - name: End of the full log (shows a test that hangs)
+        if: failure()
+        run: tail -100 SmartTubeIOS/.build/test-unit.log
 
   build:
     name: Build ${{ matrix.platform }}

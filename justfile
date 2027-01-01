@@ -44,9 +44,10 @@ build:
 build-tvos:
     xcodebuild build-for-testing -workspace {{workspace}} -scheme "Smart Tube" -destination "generic/platform=tvOS Simulator" ARCHS={{arch}} -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
 
-# Prints failures and the summary, not the thousand lines of tests that passed.
+# Prints failures and the summary, not the thousand lines of tests that passed; those are in
+# SmartTubeIOS/.build/test-unit.log.
 test-unit:
-    cd {{package}} && swift test --parallel 2>&1 | grep -vE '^(◇|✔ (Suite|Test [^r]))|^Test (Case|Suite)|^\[[0-9]+/[0-9]+\]'
+    cd {{package}} && mkdir -p .build && swift test --parallel 2>&1 | tee .build/test-unit.log | grep --line-buffered -vE '^(◇|✔ (Suite|Test [^r]))|^Test (Case|Suite)|^\[[0-9]+/[0-9]+\]'
 
 # filter: `just test-unit-filter HLSManifestParserTests`
 test-unit-filter name:
