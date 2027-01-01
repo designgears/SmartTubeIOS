@@ -7,7 +7,7 @@ permissions: { contents: read }
 
 # The jobs don't depend on each other, so they run side by side: the wall time is the slowest
 # one, and a formatting slip no longer hides whether the tests pass.
-# The unit tests reuse the last build: compiling is nearly all of that job. It only works because
+# The Mac jobs reuse the last build: compiling is nearly all they do. It only works because
 # ci-stamp-sources.py makes unchanged files look unchanged.
 #
 # The Mac jobs use Intel runners because those start within seconds. GitHub is short of Apple Silicon
@@ -59,6 +59,8 @@ jobs:
     name: Build ${{ matrix.platform }}
     runs-on: macos-26-intel
     timeout-minutes: 12
+    env:
+      SMARTTUBE_DERIVED_DATA: /Users/runner/derived-data
     strategy:
       fail-fast: false
       matrix:
@@ -69,7 +71,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install tools
         run: scripts/ci-install-tools.sh just
+      - name: Stamp files by content
+        run: scripts/ci-stamp-sources.py
       - name: Placeholder secrets (fork-safe)
-        run: cp SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
+        run: cp -p SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
+      - name: Trust a restored build folder
+        run: defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.SMARTTUBE_DERIVED_DATA }}
+          key: app-${{ matrix.platform }}-${{ runner.arch }}-xcode26.6-${{ github.sha }}
+          restore-keys: app-${{ matrix.platform }}-${{ runner.arch }}-xcode26.6-
       - name: Build the app and its UI tests
         run: just ${{ matrix.recipe }}

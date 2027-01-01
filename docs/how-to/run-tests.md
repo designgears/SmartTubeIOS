@@ -51,9 +51,10 @@ it without more RAM.
 tests; and the iOS and tvOS builds, each with its UI tests compiled. No UI test runs in CI: they
 need live YouTube.
 
-The unit job reuses the build of the last run, so it only compiles what changed.
-`scripts/ci-stamp-sources.py` is what makes that work. If a unit test fails in CI and never
-locally, delete the `unit-` caches first (`gh cache delete --all`).
+The Mac jobs reuse the build of the last run, so they only compile what changed. The first run of
+a branch has nothing to reuse unless `master` has a saved build. `scripts/ci-stamp-sources.py` is
+what makes this work. If a job fails in CI and never locally, delete the saved builds first
+(`gh cache delete --all`).
 
 ## What not to test
 
