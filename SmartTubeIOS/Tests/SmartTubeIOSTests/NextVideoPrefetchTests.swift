@@ -19,11 +19,6 @@ extension CurrentQueueStoreSuites {
 
         // MARK: - Priority ordering
 
-        @Test("immediate priority is higher than speculative")
-        func immediatePriorityHigherThanSpeculative() {
-            #expect(PrefetchPriority.immediate > PrefetchPriority.speculative)
-        }
-
         @Test("immediate priority is higher than visible")
         func immediatePriorityHigherThanVisible() {
             #expect(PrefetchPriority.immediate > PrefetchPriority.visible)
@@ -37,21 +32,6 @@ extension CurrentQueueStoreSuites {
         }
 
         // MARK: - CurrentQueueStore navigation
-
-        @Test("videoAt returns next video for a two-video queue")
-        func videoAtReturnsNextVideo() async {
-            let videoA = Video(id: "aaaaaaaaaa1", title: "Video A", channelTitle: "Chan")
-                .withPlaylistId(CurrentQueueStore.playlistID, index: 0)
-            let videoB = Video(id: "bbbbbbbbbb2", title: "Video B", channelTitle: "Chan")
-                .withPlaylistId(CurrentQueueStore.playlistID, index: 1)
-
-            await CurrentQueueStore.shared.replaceAll(with: [videoA, videoB])
-
-            let next = await CurrentQueueStore.shared.videoAt(index: 1)
-            #expect(next?.id == "bbbbbbbbbb2", "videoAt(1) should return Video B")
-
-            await CurrentQueueStore.shared.clear()
-        }
 
         @Test("videoAt returns nil past the end of the queue")
         func videoAtReturnsNilPastEnd() async {

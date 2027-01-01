@@ -7,7 +7,7 @@ package   := root + "/SmartTubeIOS"
 derived   := env_var_or_default("SMARTTUBE_DERIVED_DATA", env_var("HOME") + "/DevTemp/smarttube/derived-data/xcode")
 # Single source of truth for the target simulator. Override: `just sim="iPhone 17" test-ui`.
 sim       := env_var_or_default("SMARTTUBE_SIM", "iPhone 17")
-tv_sim    := env_var_or_default("SMARTTUBE_TV_SIM", "Apple TV")
+arch      := if arch() == "aarch64" { "arm64" } else { arch() }
 workers   := "3"   # 16 GB Mac Mini ceiling; 5 stalls clone boot (docs/running-tests.md)
 
 default:
@@ -36,14 +36,18 @@ doc-links:
     cd {{root}} && scripts/check-doc-links.sh
 
 # --- build & test ------------------------------------------------------------
+# Both build the UI tests too: nothing else in CI compiles them, and a bad import once kept the
+# iOS ones from building for three months. Any simulator will do, so none has to exist by name.
 build:
-    xcodebuild build -workspace {{workspace}} -scheme SmartTube -destination "platform=iOS Simulator,name={{sim}}" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
+    xcodebuild build-for-testing -workspace {{workspace}} -scheme SmartTube -destination "generic/platform=iOS Simulator" ARCHS={{arch}} -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
 
 build-tvos:
-    xcodebuild build -workspace {{workspace}} -scheme "Smart Tube" -destination "platform=tvOS Simulator,name={{tv_sim}}" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
+    xcodebuild build-for-testing -workspace {{workspace}} -scheme "Smart Tube" -destination "generic/platform=tvOS Simulator" ARCHS={{arch}} -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
 
+# Prints failures and the summary, not the thousand lines of tests that passed; those are in
+# SmartTubeIOS/.build/test-unit.log.
 test-unit:
-    cd {{package}} && swift test --parallel 2>&1 | tail -30
+    cd {{package}} && mkdir -p .build && swift test --parallel --disable-index-store 2>&1 | tee .build/test-unit.log | grep --line-buffered -vE '^(◇|✔ (Suite|Test ([^r]|r[^u]|ru[^n]|run[^ ])))|^Test (Case|Suite) .* (started|passed)|^\[[0-9]+/[0-9]+\]'
 
 # filter: `just test-unit-filter HLSManifestParserTests`
 test-unit-filter name:

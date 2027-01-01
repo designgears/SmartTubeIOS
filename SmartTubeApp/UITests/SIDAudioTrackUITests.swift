@@ -212,30 +212,6 @@ final class SIDAudioTrackUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// PRIMARY REGRESSION: the audio track selector must appear in the more menu.
-    ///
-    /// The selector row is only added when `availableAudioTracks.count > 1`.
-    /// This requires parseHLSAudioLanguages to parse YT-EXT-AUDIO-CONTENT-ID attributes
-    /// from the HLS master manifest and loadHLSVariantTracks to populate availableAudioTracks.
-    /// Works on simulator without YouTube auth (YouTube includes YT-EXT-AUDIO-CONTENT-ID
-    /// in unauthenticated manifests — it is a video-stream attribute, not an auth-gated one).
-    func testAudioTrackSelectorIsVisibleInMoreMenu() throws {
-        guard !Self.skipAllTests else { throw XCTSkip(Self.skipReason) }
-
-        guard let audioRow = openMoreMenuAudioRow() else {
-            captureState("no-audio-row", in: app)
-            throw XCTSkip(
-                "player.moreMenu.audioTrackRow not found for video \(Self.videoID). "
-                    + "Device log should show '[webView/HLS] YT-EXT-AUDIO-CONTENT-ID tracks: 13'. "
-                    + "If it shows '0 tracks', YouTube may have changed the manifest format. "
-                    + "If the log line is absent entirely, tryWebViewHLS language-wiring is broken."
-            )
-        }
-
-        XCTAssertTrue(audioRow.exists)
-        dismissMoreMenu()
-    }
-
     /// The audio track picker must list more than one language.
     ///
     /// The SID video has 13 AI-dubbed languages. Assert > 5 to be resilient

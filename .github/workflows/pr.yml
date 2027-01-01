@@ -1,45 +1,90 @@
 name: PR
 on:
   pull_request:
-  push: { branches: [main] }
+  push: { branches: [master] }
 concurrency: { group: "pr-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+
+# The jobs don't depend on each other, so they run side by side: the wall time is the slowest
+# one, and a formatting slip no longer hides whether the tests pass.
+# The Mac jobs reuse the last build: compiling is nearly all they do. It only works because
+# ci-stamp-sources.py makes unchanged files look unchanged.
+#
+# The Mac jobs use Intel runners because those start within seconds. GitHub is short of Apple Silicon
+# ones: on 2027-01-01 jobs for them waited 10 minutes, or were dropped after 15 without running.
+env:
+  # Xcode on the macos-26 image. Bump on purpose, and check it is listed in
+  # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app
+
 jobs:
-  gate:
-    runs-on: macos-26
-    timeout-minutes: 45
+  checks:
+    name: Format, lint, docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        # Pin deliberately; bump when the maintainer upgrades. Verify this path exists
-        # on the actual macos-26 runner image before relying on this workflow — it was
-        # written to match the maintainer's local Xcode 27.0 but GitHub's hosted image
-        # may lag or differ. `ls /Applications | grep Xcode` on the runner if this fails.
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Install tools
-        run: brew install just swiftlint
-      - name: Placeholder secrets (fork-safe)
-        run: cp SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
-      - name: Cache SPM
-        uses: actions/cache@v4
-        with:
-          path: |
-            SmartTubeIOS/.build
-            ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
+        run: scripts/ci-install-tools.sh just swiftlint
       - name: Docs sanity
         run: |
           test $(wc -l < AGENTS.md) -le 200
           head -1 CLAUDE.md | grep -q '^@AGENTS.md$'
-          scripts/check-doc-links.sh          # WS2-T2.1 adds; until then `true`
-      - name: Gate
-        run: just ci
-      - name: Build iOS & tvOS
+      - run: just secrets-check doc-links
+      - run: just format-check
+      - run: just lint
+
+  unit:
+    name: Unit tests
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: scripts/ci-install-tools.sh just
+      - name: Stamp files by content
+        run: scripts/ci-stamp-sources.py
+      - uses: actions/cache@v4
+        with:
+          path: SmartTubeIOS/.build
+          key: unit-${{ runner.arch }}-xcode26.6-${{ github.sha }}
+          restore-keys: unit-${{ runner.arch }}-xcode26.6-
+      - run: just test-unit
+        timeout-minutes: 12
+      - name: End of the full log (shows a test that hangs)
+        if: failure()
+        run: tail -100 SmartTubeIOS/.build/test-unit.log
+
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    env:
+      SMARTTUBE_DERIVED_DATA: /Users/runner/derived-data
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: iOS, recipe: build }
+          - { platform: tvOS, recipe: build-tvos }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: scripts/ci-install-tools.sh just
+      - name: Stamp files by content
+        run: scripts/ci-stamp-sources.py
+      - name: Placeholder secrets (fork-safe)
+        run: cp -p SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
+      # Xcode ignores a saved build if the inode numbers changed, or if the Metal toolchain (a separate
+      # download the app doesn't need) was ready in one build and not in the other.
+      - name: Let Xcode reuse a saved build
         run: |
-          just build
-          just build-tvos
-      - name: Unit tests (Xcode, iOS sim)   # once WS3-T3.4 adds the Unit plan
-        if: hashFiles('SmartTubeApp/Unit.xctestplan') != ''
-        run: xcodebuild test -workspace SmartTube.xcworkspace -scheme SmartTube -testPlan Unit -destination 'platform=iOS Simulator,name=iPhone 17' -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO -resultBundlePath out/unit.xcresult
-      - uses: kishikawakatsumi/xcresulttool@v1
-        if: success() || failure()
-        with: { path: out/unit.xcresult, show-passed-tests: false }
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          xcodebuild -deleteComponent metalToolchain || true
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.SMARTTUBE_DERIVED_DATA }}
+          key: app-${{ matrix.platform }}-${{ runner.arch }}-xcode26.6-${{ github.sha }}
+          restore-keys: app-${{ matrix.platform }}-${{ runner.arch }}-xcode26.6-
+      - name: Build the app and its UI tests
+        run: just ${{ matrix.recipe }}

@@ -6,41 +6,17 @@ import Testing
 
 // MARK: - NetworkThrottlingTests
 //
-// Verifies network-aware throttling constants and logic in VideoPreloadCache (Phase K).
-// NWPath cannot be directly constructed in tests, so we test the constants and
-// verify the structure of the logic by checking boundary conditions.
+// Network-aware throttling in VideoPreloadCache (Phase K). NWPath can't be built in a test, so
+// these check the limits against each other.
 
 @Suite("Network-aware Throttling")
 struct NetworkThrottlingTests {
 
     // MARK: - Worker cap constants
 
-    @Test("maxWorkersWiFi is 5")
-    func maxWorkersWiFiIs5() {
-        #expect(VideoPreloadCache.maxWorkersWiFi == 5)
-    }
-
-    @Test("maxWorkersCellular is 2")
-    func maxWorkersCellularIs2() {
-        #expect(VideoPreloadCache.maxWorkersCellular == 2)
-    }
-
     @Test("cellular cap is less than WiFi cap")
     func cellularCapLessThanWiFi() {
         #expect(VideoPreloadCache.maxWorkersCellular < VideoPreloadCache.maxWorkersWiFi)
-    }
-
-    // MARK: - Network cap before first path update
-
-    @Test("networkCap defaults to WiFi when no path received yet")
-    func networkCapDefaultsToWiFi() async {
-        // The shared cache starts with currentPath = nil.
-        // Before any NWPathMonitor update, networkCap should return maxWorkersWiFi.
-        // (In practice the monitor fires quickly, but this is the defined default.)
-        let cap = await VideoPreloadCache.shared.networkCap
-        #expect(
-            cap == VideoPreloadCache.maxWorkersWiFi || cap == VideoPreloadCache.maxWorkersCellular || cap == 0,
-            "Expected a valid cap value: 0, 2, or 5")
     }
 
     // MARK: - Allowed data types

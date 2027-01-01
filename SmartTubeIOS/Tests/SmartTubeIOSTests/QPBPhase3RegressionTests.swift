@@ -3,13 +3,6 @@ import Testing
 
 @testable import SmartTubeIOSCore
 
-// MARK: - QPB Phase 3 Regression Tests
-//
-// Each test that covers an open bug is marked `withKnownIssue` — it documents a confirmed bug.
-// When the fix lands, remove the `withKnownIssue` wrapper and the test becomes a permanent guard.
-//
-// BUG IDs correspond to quality/BUGS.md entries.
-
 // MARK: - Helpers
 
 /// Wraps a videoRenderer dict in the minimal JSON structure expected by parseVideoGroupForTesting.
@@ -96,23 +89,6 @@ struct BUG001ExtractNumberKSuffixTests {
         let video = try #require(group.videos.first)
         #expect(video.viewCount == 2_300_000, "2.3M views should parse to 2300000")
     }
-
-    @Test("BUG-001 plain integers still work after fix")
-    func extractNumber_plainInt_returnsCorrectly() async throws {
-        let response = makeVideoRendererResponse([
-            "videoId": "testid3",
-            "title": ["simpleText": "Test Title"],
-            "ownerText": [
-                "runs": [["text": "Channel", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCtest3"]]]]
-            ],
-            "viewCountText": ["simpleText": "1,234 views"],
-            "thumbnail": ["thumbnails": [["url": "https://i.ytimg.com/vi/testid3/hqdefault.jpg"]]],
-        ])
-        let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
-        let video = try #require(group.videos.first)
-        #expect(video.viewCount == 1234)
-    }
 }
 
 // MARK: - BUG-011: parseLockupViewModel/parseTileRenderer/parseReelItemRenderer viewCount: nil
@@ -145,7 +121,6 @@ struct BUG011ViewCountParserTests {
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
-        #expect(video?.viewCount != nil, "tileRenderer should extract viewCount from metadata lines")
         #expect(video?.viewCount == 1200)
     }
 
@@ -162,7 +137,6 @@ struct BUG011ViewCountParserTests {
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
-        #expect(video?.viewCount != nil, "reelItemRenderer should extract viewCount from viewCountText")
         #expect(video?.viewCount == 1500)
     }
 }
@@ -188,7 +162,6 @@ struct BUG014ShortViewCountTextTests {
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
-        #expect(video?.viewCount != nil, "Should fall back to shortViewCountText when viewCountText absent")
         #expect(video?.viewCount == 1200)
     }
 }

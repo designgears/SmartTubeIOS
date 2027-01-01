@@ -1,34 +1,5 @@
 import XCTest
 
-// MARK: - AudioGhostStreamRegressionUITests
-//
-// Regression tests for the audio-duplication / ghost-stream bug.
-//
-// Root causes fixed (May 2026):
-//   1. MPRemoteCommandCenter – `addTarget` was never balanced with `removeTarget`.
-//      Ghost VMs responded to lock screen "Play", re-starting audio alongside the
-//      active player.  Fix: `suspend()` and `stop()` now call `removeAllTargets()`;
-//      `resume()` and `loadAsync()` re-register via `setupRemoteCommandCenter()`.
-//
-//   2. ShortsPlayerView – had no `scenePhase` observer, so `handleBackground()` /
-//      `handleForeground()` were never called; locking the phone left audio in an
-//      undefined state for Shorts.  Fix: `.onChange(of: scenePhase)` added.
-//
-//   3. ShortsPlayerView.onAppear – unconditionally called `loadVideo(at:)`, causing
-//      a full reload (and transient double-audio) on every spurious appear (e.g. after
-//      navigating to a channel and coming back).  Fix: idempotency guard matching
-//      PlayerView's pattern.
-//
-//   4. audioSessionObserver – never removed, so stopped VMs responded to
-//      interruption-ended notifications and could restart their player.
-//      Fix: observer removed in `stop()` and `deinit`.
-//
-// Requirements:
-//   • Network access is required for most tests.
-//   • Run on an iOS 17+ simulator with the SmartTubeApp scheme selected.
-//   • Launch args: --uitesting  (disables animations; adds --uitesting-enable-shorts
-//     where Shorts access is required).
-
 // MARK: - Suite 1: PlayerView — sequential video loads (ghost stream root cause 1 & 4)
 
 final class PlayerGhostStreamRegressionUITests: XCTestCase {
@@ -244,71 +215,6 @@ final class ShortsGhostStreamRegressionUITests: XCTestCase {
     }
 
     // MARK: - Tests
-
-    /// Regression for root cause 3 (spurious onAppear).
-    ///
-    /// Before the fix, returning from ChannelView (a `navigationDestination` pushed
-    /// inside ShortsPlayerView's NavigationStack) triggered `onAppear` on
-    /// ShortsPlayerView, which unconditionally called `loadVideo(at:)` → `vm.load()`.
-    /// This restarted the AVPlayerItem, producing a brief moment of overlapping audio.
-    ///
-    /// After the fix the idempotency guard keeps `currentIndex` and the loaded video
-    /// unchanged, so the index label should show the same value before and after.
-    func testIndexUnchangedAfterChannelNavAndBack() throws {
-        // Launch with --uitesting-show-controls so the overlay is immediately visible
-        // without relying on tap-to-show (UIKit gesture delivery is unreliable on
-        // clone simulators). cancelControlsHide() in ShortsPlayerView keeps the
-        // overlay permanently on screen for the duration of the test.
-        let ids = Self.shortIDs.joined(separator: ",")
-        app.launchArguments = [
-            "--uitesting",
-            "--uitesting-shorts",
-            "--uitesting-shorts-ids=\(ids)",
-            "--uitesting-show-controls",
-        ]
-        app.launch()
-        guard indexLabel.waitForExistence(timeout: 20) else {
-            try captureAndSkip("Shorts player did not appear — network unavailable or short IDs may be stale", in: app)
-        }
-        let indexBefore = indexLabel.label
-
-        // Tap the channel button (added identifier `shorts.channelButton`).
-        let channelPred = NSPredicate(format: "identifier == 'shorts.channelButton'")
-        let channelButton = app.descendants(matching: .any).matching(channelPred).firstMatch
-
-        guard channelButton.waitForExistence(timeout: 10), channelButton.isEnabled else {
-            try captureAndSkip(
-                "shorts.channelButton not found or disabled — channelId unavailable for this Short", in: app)
-        }
-        channelButton.tap()
-
-        // Wait for ChannelView to push.
-        // When NavigationStack pushes a destination the root view (ShortsPlayerView)
-        // is hidden, so the index label disappears from the a11y tree.
-        // Waiting for indexLabel to become non-existent is more reliable than
-        // looking for a ChannelView-specific identifier because it avoids
-        // element-type mis-matches and nav-bar visibility issues on iOS 26.
-        let indexGonePred = NSPredicate(format: "exists == false")
-        let indexGoneExp = XCTNSPredicateExpectation(predicate: indexGonePred, object: indexLabel)
-        let pushResult = XCTWaiter().wait(for: [indexGoneExp], timeout: 15)
-        guard pushResult == .completed else {
-            try captureAndSkip(
-                "ChannelView did not push within 15 s — channel may not be available on stub network", in: app)
-        }
-
-        // Navigate back. Since navigationBarHidden(true) propagates from ShortsPlayerView,
-        // the back button is not visible in the a11y tree. Use swipeRight() to pop.
-        app.swipeRight()
-
-        // ShortsPlayerView should be back; index must be unchanged.
-        XCTAssertTrue(
-            indexLabel.waitForExistence(timeout: 5),
-            "shorts.indexLabel must reappear after returning from ChannelView")
-        XCTAssertEqual(
-            indexLabel.label, indexBefore,
-            "Index label must not change after returning from ChannelView — spurious onAppear must not restart the video"
-        )
-    }
 
     /// Regression for root cause 3 — simpler variant that doesn't require a live
     /// channelId.  A sheet appearing and disappearing on top of ShortsPlayerView

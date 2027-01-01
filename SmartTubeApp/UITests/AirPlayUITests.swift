@@ -74,21 +74,6 @@ final class AirPlayUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Verifies the AirPlay button is present in the player controls overlay.
-    func testAirPlayButtonVisible() throws {
-        try openPlayer()
-        showControls()
-        // Re-tap to ensure controls remain visible: the overlay auto-dismisses
-        // and `showControls()` may have been called just before it hid again.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        Thread.sleep(forTimeInterval: 0.5)
-        guard airPlayButton.waitForExistence(timeout: 8) else {
-            try captureAndSkip(
-                "player.airPlayButton not found — AVRoutePickerView may not be "
-                    + "accessible on this simulator configuration (controls may have dismissed)", in: app)
-        }
-    }
-
     /// Verifies the AirPlay button and PiP button coexist in the controls overlay.
     func testAirPlayButtonAndPiPButtonCoexist() throws {
         try openPlayer()

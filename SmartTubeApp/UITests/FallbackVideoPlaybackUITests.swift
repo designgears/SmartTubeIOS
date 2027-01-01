@@ -192,17 +192,6 @@ final class FallbackVideoPlaybackUITests: XCTestCase {
                 + "The loading spinner may still be present — regression of task #92.")
     }
 
-    /// Confirms no error banner appeared during the fallback playback session.
-    /// Paired with the spinner tests to give a complete picture of the fallback path.
-    func testNoErrorBannerDuringFallbackPlayback() throws {
-        try XCTSkipIf(Self.skipAllTests, Self.skipReason)
-
-        showControls()
-        _ = waitForPlayPauseEnabled(timeout: 30)
-
-        UITestHelpers.assertNoPlayerErrorBanner(in: app, videoTitle: Self.fallbackVideoID)
-    }
-
     // MARK: - Tests (playback regression)
 
     /// Opens video Dy9ki9Q5nXs via deeplink and asserts it plays without an error banner.

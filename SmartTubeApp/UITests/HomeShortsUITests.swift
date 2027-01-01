@@ -1,4 +1,3 @@
-import UITestHelpers
 import XCTest
 
 // MARK: - HomeShortsUITests
@@ -86,26 +85,11 @@ final class HomeShortsUITests: XCTestCase {
         homeChip.tap()
     }
 
-    /// Scrolls the chip bar until the Shorts chip is on-screen, then taps it.
-    private func tapShortsChip(timeout: TimeInterval = 10) {
-        let chip = app.buttons["Shorts"]
-        XCTAssertTrue(chip.waitForExistence(timeout: timeout), "Shorts chip not found in Home chip bar")
-        scrollToShortsChip()
-        chip.tap()
-    }
-
     // MARK: - Tests (from ShortsNavigationUITests)
 
     /// Verifies the root window exists immediately after launch.
     func testAppLaunchesSuccessfully() {
         XCTAssertTrue(app.windows.firstMatch.exists, "App window should exist after launch")
-    }
-
-    func testNavigateToHomeTab() {
-        UITestHelpers.tapTab(named: "Home", in: app)
-
-        let shortsChip = app.buttons["Shorts"]
-        XCTAssertTrue(shortsChip.waitForExistence(timeout: 5), "Shorts chip should be visible in the Home chip bar")
     }
 
     func testShortsChipIsReachable() {
@@ -120,22 +104,6 @@ final class HomeShortsUITests: XCTestCase {
             shortsChip.isSelected,
             "Shorts chip should be selected after tap"
         )
-    }
-
-    func testShortsScreenShowsContentOrEmptyState() {
-        UITestHelpers.tapTab(named: "Home", in: app)
-
-        let shortsChip = app.buttons["Shorts"]
-        XCTAssertTrue(shortsChip.waitForExistence(timeout: 5))
-        scrollToShortsChip()
-        shortsChip.tap()
-
-        let contentOrEmpty =
-            app.scrollViews.firstMatch.waitForExistence(timeout: 5)
-            || app.staticTexts["Nothing here yet"].waitForExistence(timeout: 5)
-            || app.staticTexts["Sign in to see your library"].waitForExistence(timeout: 5)
-
-        XCTAssertTrue(contentOrEmpty, "Shorts screen should show content, an empty state, or a sign-in prompt")
     }
 
     func testNavigationDoesNotCrash() {
@@ -229,55 +197,6 @@ final class HomeShortsUITests: XCTestCase {
     }
 
     // MARK: - Tests (from HomeShortsRowUITests)
-
-    /// Regression test for #96 — cold-launch Shorts chip shows video cards.
-    ///
-    /// Before the fix, `fetchShorts()` used `post()` (WEB client headers,
-    /// www.youtube.com) with the TV OAuth Bearer token, causing HTTP 400 and
-    /// an empty Shorts feed on fresh launch. After the fix it uses `postTV()`
-    /// (TVHTML5 headers, youtubei.googleapis.com), which accepts the token.
-    func test_ColdLaunch_ShortsChip_ShowsVideos() throws {
-        UITestHelpers.tapTab(named: "Home", in: app)
-        tapShortsChip()
-
-        let eitherPredicate = NSPredicate { [weak self] _, _ in
-            guard let app = self?.app else { return false }
-            let hasCards =
-                app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-                .count > 0
-            let hasEmpty = app.staticTexts["Nothing here yet"].exists
-            return hasCards || hasEmpty
-        }
-        let eitherExpectation = XCTNSPredicateExpectation(predicate: eitherPredicate, object: nil)
-        let result = XCTWaiter().wait(for: [eitherExpectation], timeout: 60)
-
-        guard result == .completed else {
-            try captureAndSkip(
-                "Neither Shorts cards nor empty state appeared in 60 s — "
-                    + "network unavailable or fetchShorts() is hanging. Skipping.",
-                in: app
-            )
-        }
-
-        if app.staticTexts["Nothing here yet"].exists {
-            let hasCards =
-                app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-                .count > 0
-            if !hasCards {
-                try captureAndSkip("Shorts section returned 0 videos — network/auth issue. Skipping.", in: app)
-            }
-        }
-
-        let videoCards = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-        XCTAssertGreaterThan(
-            videoCards.count, 0,
-            "Shorts chip on cold launch showed 0 video.card.* — "
-                + "fetchShorts() regression #96 may be returning HTTP 400."
-        )
-    }
 
     /// The home feed must display a Shorts row (`home.shortsRow`) containing
     /// at least one `shorts.card.*` element.

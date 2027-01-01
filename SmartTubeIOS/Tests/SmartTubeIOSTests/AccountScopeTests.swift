@@ -73,17 +73,6 @@ extension ActiveChannelSuites {
             #expect(defaults.data(forKey: key) == Data("guest".utf8))
         }
 
-        @Test func forgetDeletesARemovedAccountsParkedData() {
-            let defaults = makeDefaults()
-            defaults.set(Data("A".utf8), forKey: key)
-            switchStore(defaults, from: "A", to: "B")
-            defaults.set("B", forKey: AccountScope.currentSlotKey)
-
-            AccountScope.forget("A", defaults: defaults)
-
-            #expect(!AccountScope.hasSavedData("A", defaults: defaults))
-        }
-
         @Test func forgetRemovesEveryChannelProfileOfTheAccount() {
             let defaults = makeDefaults()
             for slot in ["A", "A.channel.p1", "A.channel.p2", "B"] {

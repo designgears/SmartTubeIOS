@@ -5,82 +5,10 @@ import Testing
 
 // MARK: - HideShortsFilterTests
 //
-// Unit-tests the `hideShorts` filter predicate used in SearchView,
-// LibraryView, ChannelView, and RSSFeedsView:
-//
-//   videos.filter { !settings.hideShorts || !$0.isShort }
-//
-// All assertions are pure value transforms — no SwiftUI, no network.
+// Which videos the parsers mark as Shorts. The views hide those when `hideShorts` is on.
 
-@Suite("Hide Shorts filter predicate")
+@Suite("Hide Shorts: isShort detection")
 struct HideShortsFilterTests {
-
-    // MARK: - Helpers
-
-    private func makeVideo(id: String, isShort: Bool) -> Video {
-        Video(id: id, title: id, channelTitle: "ch", isShort: isShort)
-    }
-
-    /// Applies the same predicate used in the fixed views.
-    private func apply(hideShorts: Bool, to videos: [Video]) -> [Video] {
-        videos.filter { !hideShorts || !$0.isShort }
-    }
-
-    // MARK: - hideShorts == false (default)
-
-    @Test("When hideShorts is false, all videos are returned including Shorts")
-    func hideShortsDisabledPassesAll() {
-        let videos = [
-            makeVideo(id: "a", isShort: false),
-            makeVideo(id: "b", isShort: true),
-            makeVideo(id: "c", isShort: false),
-            makeVideo(id: "d", isShort: true),
-        ]
-        let result = apply(hideShorts: false, to: videos)
-        #expect(result.count == 4)
-        #expect(result.map(\.id) == ["a", "b", "c", "d"])
-    }
-
-    // MARK: - hideShorts == true
-
-    @Test("When hideShorts is true, Short videos are removed")
-    func hideShortsEnabledRemovesShorts() {
-        let videos = [
-            makeVideo(id: "a", isShort: false),
-            makeVideo(id: "b", isShort: true),
-            makeVideo(id: "c", isShort: false),
-            makeVideo(id: "d", isShort: true),
-        ]
-        let result = apply(hideShorts: true, to: videos)
-        #expect(result.count == 2)
-        #expect(result.map(\.id) == ["a", "c"])
-    }
-
-    @Test("When hideShorts is true and all videos are Shorts, result is empty")
-    func hideShortsEnabledAllShortsReturnsEmpty() {
-        let videos = [
-            makeVideo(id: "a", isShort: true),
-            makeVideo(id: "b", isShort: true),
-        ]
-        let result = apply(hideShorts: true, to: videos)
-        #expect(result.isEmpty)
-    }
-
-    @Test("When hideShorts is true and no videos are Shorts, all are returned")
-    func hideShortsEnabledNoShortsPassesAll() {
-        let videos = [
-            makeVideo(id: "a", isShort: false),
-            makeVideo(id: "b", isShort: false),
-        ]
-        let result = apply(hideShorts: true, to: videos)
-        #expect(result.count == 2)
-    }
-
-    @Test("Empty input produces empty output regardless of hideShorts")
-    func emptyInputAlwaysEmpty() {
-        #expect(apply(hideShorts: false, to: []).isEmpty)
-        #expect(apply(hideShorts: true, to: []).isEmpty)
-    }
 
     // MARK: - AppSettings default
 
@@ -88,34 +16,6 @@ struct HideShortsFilterTests {
     func appSettingsDefaultHideShortsFalse() {
         let settings = AppSettings()
         #expect(settings.hideShorts == false)
-    }
-
-    // MARK: - PlaylistView (task #46)
-
-    @Test("PlaylistView: mixed playlist shows all videos when hideShorts is false")
-    func playlistViewShowsAllWhenHideShortsDisabled() {
-        let videos = [
-            makeVideo(id: "v1", isShort: false),
-            makeVideo(id: "s1", isShort: true),
-            makeVideo(id: "v2", isShort: false),
-            makeVideo(id: "s2", isShort: true),
-        ]
-        // displayVideos computed property: filter { !hideShorts || !$0.isShort }
-        let result = apply(hideShorts: false, to: videos)
-        #expect(result.count == 4, "All 4 videos must appear when hideShorts is off")
-    }
-
-    @Test("PlaylistView: mixed playlist hides shorts when hideShorts is true")
-    func playlistViewHidesShortsWhenEnabled() {
-        let videos = [
-            makeVideo(id: "v1", isShort: false),
-            makeVideo(id: "s1", isShort: true),
-            makeVideo(id: "v2", isShort: false),
-            makeVideo(id: "s2", isShort: true),
-        ]
-        let result = apply(hideShorts: true, to: videos)
-        #expect(result.count == 2)
-        #expect(result.map(\.id) == ["v1", "v2"], "Only non-shorts must remain when hideShorts is on")
     }
 
     // MARK: - Task #55: parseLockupViewModel sets isShort correctly
@@ -170,9 +70,8 @@ struct HideShortsFilterTests {
         #expect(group.videos.first?.isShort == false, "Video from watchEndpoint must have isShort == false")
     }
 
-    /// Confirms that a lockupViewModel Short is filtered out when hideShorts is true.
-    @Test("lockupViewModel Short is hidden when hideShorts is enabled")
-    func lockupViewModelShort_hiddenWhenHideShortsEnabled() async throws {
+    @Test("lockupViewModel: only the Short of a mixed shelf is marked")
+    func lockupViewModelMixedShelf() async throws {
         let shortVM: [String: Any] = [
             "rendererContext": [
                 "commandContext": [
@@ -203,42 +102,8 @@ struct HideShortsFilterTests {
         ]
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(json, title: nil)
-        let visible = apply(hideShorts: true, to: group.videos)
-        #expect(visible.count == 1)
-        #expect(visible.first?.id == "VIDEO_ID_2", "Only the regular video should survive the filter")
-    }
-}
-
-// MARK: - History exemption tests
-
-extension HideShortsFilterTests {
-
-    /// Mirrors the `applyHideShorts = hideShorts && selectedSection != .history` guard
-    /// added to LibraryView and HomeView.feedContent.
-    private func applyWithHistoryGuard(hideShorts: Bool, isHistory: Bool, to videos: [Video]) -> [Video] {
-        let applyHideShorts = hideShorts && !isHistory
-        return videos.filter { !applyHideShorts || !$0.isShort }
-    }
-
-    @Test("History section: Shorts are NOT filtered even when hideShorts is enabled")
-    func historyShortNotFilteredWhenHideShortsEnabled() {
-        let videos = [
-            makeVideo(id: "regular1", isShort: false),
-            makeVideo(id: "short1", isShort: true),
-        ]
-        let result = applyWithHistoryGuard(hideShorts: true, isHistory: true, to: videos)
-        #expect(result.count == 2, "History should include Shorts regardless of hideShorts setting")
-    }
-
-    @Test("Subscriptions section: Shorts ARE filtered when hideShorts is enabled")
-    func subscriptionsShortFilteredWhenHideShortsEnabled() {
-        let videos = [
-            makeVideo(id: "regular1", isShort: false),
-            makeVideo(id: "short1", isShort: true),
-        ]
-        let result = applyWithHistoryGuard(hideShorts: true, isHistory: false, to: videos)
-        #expect(result.count == 1)
-        #expect(result.first?.id == "regular1")
+        #expect(group.videos.map(\.id) == ["SHORT_ID_2", "VIDEO_ID_2"])
+        #expect(group.videos.map(\.isShort) == [true, false])
     }
 }
 
@@ -295,8 +160,8 @@ extension HideShortsFilterTests {
         #expect(group.videos.first?.isShort == false, "playlistVideoRenderer with watchEndpoint must not be isShort")
     }
 
-    @Test("playlistVideoRenderer Short is hidden when hideShorts is enabled")
-    func playlistVideoRendererShort_hiddenWhenHideShortsEnabled() async throws {
+    @Test("playlistVideoRenderer: only the Short of a mixed list is marked")
+    func playlistVideoRendererMixedList() async throws {
         let json: [String: Any] = [
             "items": [
                 playlistVideoRendererJSON(
@@ -315,9 +180,8 @@ extension HideShortsFilterTests {
         ]
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(json, title: nil)
-        let visible = apply(hideShorts: true, to: group.videos)
-        #expect(visible.count == 1)
-        #expect(visible.first?.id == "VIDEO_PV_2", "Only regular video should survive the filter")
+        #expect(group.videos.map(\.id) == ["SHORT_PV_2", "VIDEO_PV_2"])
+        #expect(group.videos.map(\.isShort) == [true, false])
     }
 
     @Test("playlistVideoRenderer with reelWatchEndpoint but long duration is NOT a Short")

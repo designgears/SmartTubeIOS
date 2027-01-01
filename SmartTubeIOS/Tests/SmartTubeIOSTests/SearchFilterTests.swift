@@ -8,7 +8,6 @@ import Testing
 // Tests the SearchFilter model that directly drives the search filter sheet UI:
 //   • The filter badge (active indicator) shows when !filter.isDefault
 //   • Each option cell shows its .label string
-//   • Resetting restores the default state (badge disappears)
 //   • Active filters produce a non-nil encodedParams() sent with the request
 
 @Suite("Search Filter UI")
@@ -21,45 +20,14 @@ struct SearchFilterTests {
         #expect(SearchFilter.default.isDefault)
     }
 
-    @Test("Changing sort order activates the filter badge")
-    func sortOrderActivatesBadge() {
-        var filter = SearchFilter()
-        filter.sortOrder = .viewCount
+    @Test(
+        "Changing any one field activates the filter badge",
+        arguments: [
+            SearchFilter(sortOrder: .viewCount), SearchFilter(uploadDate: .thisWeek),
+            SearchFilter(type: .playlist), SearchFilter(duration: .long),
+        ])
+    func anyFieldActivatesBadge(filter: SearchFilter) {
         #expect(!filter.isDefault)
-    }
-
-    @Test("Changing upload date activates the filter badge")
-    func uploadDateActivatesBadge() {
-        var filter = SearchFilter()
-        filter.uploadDate = .thisWeek
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Changing video type activates the filter badge")
-    func videoTypeActivatesBadge() {
-        var filter = SearchFilter()
-        filter.type = .playlist
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Changing duration activates the filter badge")
-    func durationActivatesBadge() {
-        var filter = SearchFilter()
-        filter.duration = .long
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Resetting all fields hides the badge")
-    func resetHidesBadge() {
-        var filter = SearchFilter()
-        filter.sortOrder = .uploadDate
-        filter.uploadDate = .today
-        filter.type = .video
-        filter.duration = .short
-        #expect(!filter.isDefault)
-
-        filter = .default
-        #expect(filter.isDefault)
     }
 
     // MARK: Params encoding (sent with search request)
@@ -78,45 +46,14 @@ struct SearchFilterTests {
         #expect(params?.isEmpty == false)
     }
 
-    @Test("Two different filters produce different encoded params")
-    func distinctFiltersProduceDifferentParams() {
-        var f1 = SearchFilter()
-        f1.sortOrder = .rating
-
-        var f2 = SearchFilter()
-        f2.sortOrder = .viewCount
-
-        #expect(f1.encodedParams() != f2.encodedParams())
-    }
-
     // MARK: Display labels (shown in filter sheet cells)
 
-    @Test("All SortOrder options have non-empty labels")
-    func sortOrderLabels() {
-        for option in SearchFilter.SortOrder.allCases {
-            #expect(!option.label.isEmpty, "SortOrder.\(option) has an empty label")
-        }
-    }
-
-    @Test("All UploadDate options have non-empty labels")
-    func uploadDateLabels() {
-        for option in SearchFilter.UploadDate.allCases {
-            #expect(!option.label.isEmpty, "UploadDate.\(option) has an empty label")
-        }
-    }
-
-    @Test("All VideoType options have non-empty labels")
-    func videoTypeLabels() {
-        for option in SearchFilter.VideoType.allCases {
-            #expect(!option.label.isEmpty, "VideoType.\(option) has an empty label")
-        }
-    }
-
-    @Test("All Duration options have non-empty labels")
-    func durationLabels() {
-        for option in SearchFilter.Duration.allCases {
-            #expect(!option.label.isEmpty, "Duration.\(option) has an empty label")
-        }
+    @Test("Every filter option has a label")
+    func optionLabels() {
+        let labels =
+            SearchFilter.SortOrder.allCases.map(\.label) + SearchFilter.UploadDate.allCases.map(\.label)
+            + SearchFilter.VideoType.allCases.map(\.label) + SearchFilter.Duration.allCases.map(\.label)
+        #expect(!labels.contains(""))
     }
 }
 

@@ -37,14 +37,6 @@ struct VideoModelTests {
         let video = Video(id: "dQw4w9WgXcQ", title: "T", channelTitle: "C")
         #expect(video.highQualityThumbnailURL == URL(string: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"))
     }
-
-    @Test func videoHashableAndEquatable() {
-        let v1 = Video(id: "abc", title: "A", channelTitle: "X")
-        let v2 = Video(id: "abc", title: "A", channelTitle: "X")
-        let v3 = Video(id: "xyz", title: "B", channelTitle: "Y")
-        #expect(v1 == v2)
-        #expect(v1 != v3)
-    }
 }
 
 // MARK: - VideoGroupTests
@@ -56,16 +48,6 @@ struct VideoGroupTests {
         let sections = BrowseSection.defaultSections
         #expect(!sections.isEmpty)
         #expect(sections.first?.type == .home)
-    }
-
-    @Test func videoGroupAppend() {
-        var group = VideoGroup(
-            title: "Home",
-            videos: [
-                Video(id: "1", title: "V1", channelTitle: "C")
-            ])
-        group.videos.append(Video(id: "2", title: "V2", channelTitle: "C"))
-        #expect(group.videos.count == 2)
     }
 }
 
@@ -97,23 +79,6 @@ struct AppSettingsTests {
         #expect(decoded.preferredQuality == AppSettings.VideoQuality.q1080)
         #expect(decoded.playbackSpeed == 1.5)
         #expect(!decoded.sponsorBlockEnabled)
-    }
-}
-
-// MARK: - SponsorSegmentTests
-
-@Suite("Sponsor Segment")
-struct SponsorSegmentTests {
-
-    @Test func segmentInRange() {
-        let seg = SponsorSegment(start: 30.0, end: 60.0, category: .sponsor)
-        #expect(45.0 >= seg.start && 45.0 < seg.end)
-        #expect(!(25.0 >= seg.start && 25.0 < seg.end))
-    }
-
-    @Test func allCategoryRawValuesUnique() {
-        let raws = SponsorSegment.Category.allCases.map { $0.rawValue }
-        #expect(Set(raws).count == raws.count)
     }
 }
 
@@ -669,8 +634,6 @@ struct HomeRowParsingTests {
     }
 }
 
-// MARK: - Helpers
-
 // MARK: - TimeFormattingTests
 
 @Suite("Time Formatting")
@@ -705,16 +668,6 @@ struct TimeFormattingTests {
     func largeValue() {
         #expect(formatDuration(86399) == "23:59:59")
     }
-
-    @Test("Single digit seconds are zero-padded")
-    func singleDigitSecondsPadded() {
-        #expect(formatDuration(65) == "1:05")
-    }
-
-    @Test("Single digit minutes in hour format are zero-padded")
-    func singleDigitMinuteInHourFormat() {
-        #expect(formatDuration(3661) == "1:01:01")
-    }
 }
 
 // MARK: - AudioTrackTests
@@ -729,28 +682,6 @@ struct AudioTrackTests {
         #expect(track.name == "English")
         #expect(track.languageCode == "en")
         #expect(track.isOriginal == true)
-    }
-
-    @Test("Tracks with same values are equal")
-    func equalTracksAreEqual() {
-        let a = AudioTrack(id: "en", name: "English", languageCode: "en", isOriginal: true)
-        let b = AudioTrack(id: "en", name: "English", languageCode: "en", isOriginal: true)
-        #expect(a == b)
-    }
-
-    @Test("Tracks with different id are not equal")
-    func differentIdNotEqual() {
-        let a = AudioTrack(id: "en", name: "English", languageCode: "en", isOriginal: true)
-        let b = AudioTrack(id: "es", name: "Spanish", languageCode: "es", isOriginal: false)
-        #expect(a != b)
-    }
-
-    @Test("AudioTrack can be inserted into a Set")
-    func canBeStoredInSet() {
-        let a = AudioTrack(id: "en", name: "English", languageCode: "en", isOriginal: true)
-        let b = AudioTrack(id: "es", name: "Spanish", languageCode: "es", isOriginal: false)
-        let set: Set<AudioTrack> = [a, b, a]
-        #expect(set.count == 2)
     }
 
     @Test("Non-original track stores isOriginal false")

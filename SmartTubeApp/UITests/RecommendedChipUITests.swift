@@ -85,7 +85,6 @@ final class RecommendedChipUITests: XCTestCase {
             try captureAndSkip("Recommended chip not found — HomeView may not have injected it", in: app)
         }
         scrollChipIntoView(chip, in: chipBar)
-        XCTAssertTrue(chip.exists, "Recommended chip must exist in the chip bar")
     }
 
     /// Tapping the Recommended chip must show at least one video card and must

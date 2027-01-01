@@ -58,6 +58,8 @@ public final class BrowseViewModel {
     private let api: any InnerTubeAPIProtocol
     private let localHistory: LocalWatchHistoryStore
     private let watchLaterMembership: WatchLaterMembershipStore
+    /// Wait before the one re-fetch for a just-saved video YouTube hasn't indexed yet (#157).
+    private let watchLaterRetryDelay: Duration
     private var fetchTask: Task<Void, Never>?
     private var enrichTask: Task<Void, Never>?
     /// When `false`, the History section returns empty content rather than fetching from YouTube.
@@ -78,9 +80,11 @@ public final class BrowseViewModel {
     public init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(), initialSection: BrowseSection? = nil,
         localHistory: LocalWatchHistoryStore = .shared,
-        watchLaterMembership: WatchLaterMembershipStore = .shared
+        watchLaterMembership: WatchLaterMembershipStore = .shared,
+        watchLaterRetryDelay: Duration = .milliseconds(1500)
     ) {
         self.localHistory = localHistory
+        self.watchLaterRetryDelay = watchLaterRetryDelay
         self.watchLaterMembership = watchLaterMembership
         self.api = api
         if let initial = initialSection {
@@ -601,7 +605,7 @@ public final class BrowseViewModel {
                 let justSaved = watchLaterMembership.recentlySaved(within: 120)
                 let fetchedIds = Set(group.videos.map(\.id))
                 if !justSaved.isEmpty, !justSaved.isSubset(of: fetchedIds), !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    try? await Task.sleep(for: watchLaterRetryDelay)
                     if !Task.isCancelled {
                         group = try await api.fetchPlaylistVideos(playlistId: "WL", continuationToken: nil)
                     }

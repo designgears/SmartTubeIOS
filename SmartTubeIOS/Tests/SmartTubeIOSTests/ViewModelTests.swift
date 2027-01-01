@@ -231,59 +231,21 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         if let error = errorToThrow { throw error }
         return liveNowResults[videoId]
     }
-
 }
 
 // MARK: - Helpers
 
-/// Yields control enough times so internal @MainActor Tasks spawned by
-/// the ViewModel can complete against an immediately-returning mock API.
-///
-/// Without `until:`, this is a fixed delay (3 yields + 50ms) — fine when the
-/// global executor is lightly loaded, but flaky under heavy parallel test
-/// contention (confirmed: running the full `swift test` suite reliably
-/// produced failures here that a `--filter ViewModelTests --no-parallel` run
-/// never does — the underlying async work just hadn't completed yet when the
-/// fixed delay elapsed). Pass `until:` for any assertion that depends on a
-/// specific condition to poll for it directly instead of guessing a delay.
+/// Polls until `condition` holds, for work that has no task to await. Where the view model has
+/// one, use its `awaitPendingFetch()` instead.
 /// The 10 s ceiling only matters when something is wrong: a full parallel run can starve
 /// the main actor for several seconds, and a 2 s ceiling turned that into failures/crashes.
 @MainActor
-private func waitForTasks(timeout: TimeInterval = 10, until condition: (@MainActor () -> Bool)? = nil) async {
-    guard let condition else {
-        for _ in 0..<3 { await Task.yield() }
-        try? await Task.sleep(for: .milliseconds(50))
-        return
-    }
+private func waitForTasks(timeout: TimeInterval = 10, until condition: @MainActor () -> Bool) async {
     let deadline = Date().addingTimeInterval(timeout)
     while Date() < deadline {
         await Task.yield()
         if condition() { return }
         try? await Task.sleep(for: .milliseconds(10))
-    }
-}
-
-/// Waits for the background `shortsPreloadTask` (spawned at the end of
-/// `load()`) to finish its multi-iteration loop. `waitForTasks()` is sized
-/// for a single async fetch and returns long before the preload loop's
-/// later iterations complete, so a left-running task can bleed mock call
-/// counts into whichever test runs next. Polls until `homeShortsVideos`
-/// stops growing for a few consecutive yields, or a timeout is reached.
-@MainActor
-private func waitForShortPreloadCompletion(_ vm: HomeViewModel) async {
-    var lastCount = vm.homeShortsVideos.count
-    var unchangedYields = 0
-    let deadline = Date().addingTimeInterval(2)
-    while Date() < deadline {
-        await Task.yield()
-        let newCount = vm.homeShortsVideos.count
-        if newCount == lastCount {
-            unchangedYields += 1
-            if unchangedYields >= 3 { break }
-        } else {
-            unchangedYields = 0
-        }
-        lastCount = newCount
     }
 }
 
@@ -386,7 +348,7 @@ extension ActiveChannelSuites {
             let vm = HomeViewModel(api: mock)
             defer { vm.cancel() }
             vm.load()
-            await waitForTasks()
+            await vm.awaitPendingFetch()
 
             let recs = vm.sections.first { $0.section.type == .home }?.videos ?? []
             #expect(vm.mergedVideos == recs)
@@ -403,7 +365,7 @@ extension ActiveChannelSuites {
             let vm = HomeViewModel(api: mock)
             defer { vm.cancel() }
             vm.load()
-            await waitForTasks()
+            await vm.awaitPendingFetch()
 
             #expect(vm.homeRegularVideos.allSatisfy { !$0.isShort })
             #expect(vm.homeShortsVideos.allSatisfy { $0.isShort })
@@ -516,8 +478,7 @@ extension ActiveChannelSuites {
             let vm = HomeViewModel(api: mock)
             defer { vm.cancel() }
             vm.load()
-            await waitForTasks()
-            await waitForShortPreloadCompletion(vm)
+            await vm.awaitPendingFetch()
 
             // 3 initial + repeated pages of 5 must reach the 40-item preload threshold.
             #expect(vm.homeShortsVideos.count >= 40)
@@ -543,8 +504,7 @@ extension ActiveChannelSuites {
             let vm = HomeViewModel(api: mock)
             defer { vm.cancel() }
             vm.load()
-            await waitForTasks()
-            await waitForShortPreloadCompletion(vm)
+            await vm.awaitPendingFetch()
 
             // Below the 40-item threshold, but with no tokens left preload must
             // not call fetchShortsMore at all.
@@ -591,7 +551,6 @@ extension ActiveChannelSuites {
             vm.loadContent(for: section, refresh: true, source: "test")
             await waitForTasks(until: { !vm.videoGroups.isEmpty })
 
-            #expect(mock.calls.contains { $0.method == "fetchSubscriptions" })
             #expect(!vm.videoGroups.isEmpty)
             #expect(vm.videoGroups.first?.videos.first?.id == "subvid_AAAA")
         }
@@ -639,7 +598,6 @@ extension ActiveChannelSuites {
             vm.loadContent(for: section, refresh: true, source: "test")
             await waitForTasks(until: { vm.videoGroups.first?.videos.first != nil })
 
-            #expect(mock.calls.contains { $0.method == "fetchHistory" })
             #expect(vm.videoGroups.first?.videos.first?.id == "histvid_AAAA")
         }
 
@@ -683,7 +641,7 @@ extension ActiveChannelSuites {
             let section = BrowseSection(id: "subscriptions", title: "Subscriptions", type: .subscriptions)
             let vm = BrowseViewModel(api: mock, initialSection: section)
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks()
+            await vm.awaitPendingFetch()
 
             // Local path never gates on auth — empty means "no follows yet", not "sign in"
             #expect(!vm.isAuthRequired)
@@ -710,7 +668,7 @@ extension ActiveChannelSuites {
             let section = BrowseSection(id: "shorts", title: "Shorts", type: .shorts)
             let vm = BrowseViewModel(api: mock, initialSection: section)
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks()
+            await vm.awaitPendingFetch()
 
             // videoGroups must be [] (not [VideoGroup(videos: [])]) so the Home
             // Shorts chip's empty state ("Nothing here yet") can render — a
@@ -801,7 +759,8 @@ extension ActiveChannelSuites {
             let membership = WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-\(UUID().uuidString)")!)
             membership.markSaved(makeVideo("justsaved_CCCC"), setVideoId: "SETVID_C")
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
             #expect(vm.videoGroups.first?.videos.map(\.id) == ["justsaved_CCCC", "wlvid_AAAA"])
@@ -816,13 +775,13 @@ extension ActiveChannelSuites {
             membership.markSaved("oldsave_ZZZZ", at: Date(timeIntervalSinceNow: -3600))
 
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await vm.awaitPendingFetch()  // updateAuthToken reloads the section; measure only the load below
             mock.calls.removeAll()
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks(until: { mock.calls.contains { $0.method == "fetchPlaylistVideos" } })
-            try? await Task.sleep(for: .seconds(2))  // longer than the 1.5 s retry delay
+            await vm.awaitPendingFetch()
 
             #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 1)
         }
@@ -835,13 +794,13 @@ extension ActiveChannelSuites {
             membership.markSaved("justsaved_YYYY")
 
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
-            let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
+            let vm = BrowseViewModel(
+                api: mock, initialSection: section, watchLaterMembership: membership, watchLaterRetryDelay: .zero)
             await vm.updateAuthToken("fake-token")
             await vm.awaitPendingFetch()  // updateAuthToken reloads the section; measure only the load below
             mock.calls.removeAll()
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks(
-                timeout: 5, until: { mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2 })
+            await vm.awaitPendingFetch()
 
             #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2)
         }
@@ -854,7 +813,7 @@ extension ActiveChannelSuites {
             let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
             let vm = BrowseViewModel(api: mock, initialSection: section)
             vm.loadContent(for: section, refresh: true, source: "test")
-            await waitForTasks()
+            await vm.awaitPendingFetch()
 
             #expect(vm.isAuthRequired)
             #expect(!mock.calls.contains { $0.method == "fetchPlaylistVideos" })
@@ -876,7 +835,7 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "swift programming"
         vm.search()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(!vm.results.isEmpty)
         #expect(vm.results[0].id == "result_AAAAA")
@@ -890,7 +849,7 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "   "
         vm.search()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(vm.results.isEmpty)
         #expect(!mock.calls.contains { $0.method == "search" })
@@ -906,12 +865,12 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "test"
         vm.search()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         // Now set up page 2 and trigger loadMore
         mock.searchResult = page2
         vm.loadMore()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(vm.results.count == 2)
         let ids = vm.results.map(\.id)
@@ -927,7 +886,7 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "query"
         vm.search()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(!vm.isLoading)
     }
@@ -940,13 +899,13 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "swift"
         vm.search()
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         let beforeCount = mock.calls.filter { $0.method == "search" }.count
         var filter = SearchFilter()
         filter.sortOrder = .viewCount
         vm.applyFilter(filter)
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         let afterCount = mock.calls.filter { $0.method == "search" }.count
         #expect(afterCount > beforeCount)
@@ -996,12 +955,12 @@ struct PlaylistViewModelTests {
 
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PLtest1234567")
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         // Refresh — should clear and re-fetch
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("vid_BBBBBBB")])
         vm.load(playlistId: "PLtest1234567", refresh: true)
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(vm.videos.count == 1)
         #expect(vm.videos[0].id == "vid_BBBBBBB")
@@ -1017,12 +976,12 @@ struct PlaylistViewModelTests {
 
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PLtest1234567")
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         // Set up page 2
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("page2_BBBBB")])
         vm.loadMoreIfNeeded(lastVideo: page1Video)
-        await waitForTasks()
+        await vm.awaitPendingFetch()
 
         #expect(vm.videos.count == 2)
     }

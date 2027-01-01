@@ -62,6 +62,11 @@ public final class SearchViewModel {
         fetchSuggestions(for: q)
     }
 
+    /// Waits for the search in flight, if any.
+    func awaitPendingFetch() async {
+        await searchTask?.value
+    }
+
     public func search() {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }

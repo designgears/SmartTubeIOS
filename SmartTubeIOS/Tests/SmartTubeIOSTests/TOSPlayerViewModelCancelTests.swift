@@ -1,54 +1,27 @@
 #if !os(tvOS)
-import XCTest
 import SmartTubeIOSCore
+import Testing
+
 @testable import SmartTubeIOS
 
+/// Regression a013be1c: a sponsor or navigation fetch still in flight when the player closes
+/// must be cancelled, or it writes into a view model nobody shows any more.
+@Suite("TOSPlayerViewModel.cancel()")
 @MainActor
-final class TOSPlayerViewModelCancelTests: XCTestCase {
+struct TOSPlayerViewModelCancelTests {
 
-    func testCancelPreventsLateSponsorTaskMutation() async throws {
-        let vm = TOSPlayerViewModel(videoId: "test_cancel_sponsor", api: InnerTubeAPI())
+    @Test("cancels the sponsor and navigation fetches in flight")
+    func cancelsFetchesInFlight() {
+        let vm = TOSPlayerViewModel(videoId: "test_cancel", api: InnerTubeAPI())
+        let sponsor = Task<Void, Never> {}
+        let navigation = Task<Void, Never> {}
+        vm.sponsorTask = sponsor
+        vm.navigationTask = navigation
 
-        vm.sponsorTask = Task {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if !Task.isCancelled {
-                vm.sponsorSegments = [SponsorSegment(start: 0, end: 10, category: .sponsor)]
-            }
-        }
-
-        try await Task.sleep(nanoseconds: 50_000_000)
         vm.cancel()
 
-        try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertTrue(
-            vm.sponsorSegments.isEmpty,
-            "sponsorSegments must not be mutated after cancel() — a013be1c regression")
-    }
-
-    func testCancelPreventsLateNavigationTaskMutation() async throws {
-        let vm = TOSPlayerViewModel(videoId: "test_cancel_nav", api: InnerTubeAPI())
-        let fakeVideo = Video(id: "fake_v1", title: "Fake", channelTitle: "Channel")
-
-        vm.navigationTask = Task {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if !Task.isCancelled {
-                vm.relatedVideos = [fakeVideo]
-            }
-        }
-
-        try await Task.sleep(nanoseconds: 50_000_000)
-        vm.cancel()
-
-        try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertTrue(
-            vm.relatedVideos.isEmpty,
-            "relatedVideos must not be mutated after cancel() — a013be1c regression")
-    }
-
-    func testCancelIsIdempotent() {
-        let vm = TOSPlayerViewModel(videoId: "test_idempotent", api: InnerTubeAPI())
-        vm.cancel()
-        vm.cancel()
+        #expect(sponsor.isCancelled)
+        #expect(navigation.isCancelled)
     }
 }
 #endif

@@ -1,4 +1,4 @@
-> status: current (2026-09-11)
+> status: current (2027-01-01)
 
 # How to run tests
 
@@ -45,8 +45,27 @@ it without more RAM.
 - `just test-ui-one <SmartTubeUITests/Suite/testMethod>` — a single UI test.
 - Device/app log capture during a test run: `docs/how-to/device-logs.md`.
 
-## Known failure
+## What CI runs
 
-`just test-unit` currently fails to build (pre-existing, not test-writing-related) — see
-`AGENTS.md`'s Gotchas. Native-macOS-only code in `TOSPlayerView.swift`/
-`TOSPlayerViewModel+WebBridge.swift` doesn't compile. Fixing it is WS4/WS5 scope.
+`.github/workflows/pr.yml` runs four jobs side by side: format, lint and docs on Linux; the unit
+tests; and the iOS and tvOS builds, each with its UI tests compiled. No UI test runs in CI: they
+need live YouTube.
+
+The Mac jobs reuse the build of the last run, so they only compile what changed. The first run of
+a branch has nothing to reuse unless `master` has a saved build. `scripts/ci-stamp-sources.py` is
+what makes this work. If a job fails in CI and never locally, delete the saved builds first
+(`gh cache delete --all`).
+
+## What not to test
+
+Each of these was deleted in bulk in January 2027. They cost time and never catch a mistake:
+
+- **A copy of the production code.** If the rule is inline in a view or a big method, move it into a
+  function the test can call. A formula pasted into the test stays green when the app breaks.
+- **What the compiler proves:** stored properties, enum cases, synthesized `Codable`/`Equatable`.
+- **A constant against its own value.**
+- **A removed feature being gone.**
+- **A skip for a failure.** In UI tests, `XCTSkip` is for a missing prerequisite (no network, not
+  signed in). If the thing under test is missing, fail.
+- **A fixed sleep,** then a check. Await the work (`awaitPendingFetch()`, `waitForPendingWrites()`) or
+  inject the delay.

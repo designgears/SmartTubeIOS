@@ -110,14 +110,6 @@ final class HomeInteractionsUITests: XCTestCase {
         XCTAssertTrue(searchBar.isHittable, "search.bar must be hittable")
     }
 
-    func testSearchTabOpensWithoutCrash() {
-        openSearch()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(
-            app.state, .runningForeground,
-            "App should still be running after opening the Search tab")
-    }
-
     func testTypingQueryShowsSuggestions() throws {
         openSearch()
         let bar = searchBar
@@ -365,17 +357,6 @@ final class HomeInteractionsUITests: XCTestCase {
         XCTAssertTrue(
             shareItem.waitForExistence(timeout: 5),
             "Context menu 'Share' item should appear after long-pressing a video card")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
-    }
-
-    func testA_WatchLaterMenuItemVisibleWhenSignedIn() throws {
-        let card = try firstHomeCard()
-        guard let button = openContextMenuWatchLaterButton(on: card) else {
-            try captureAndSkip("'Save to Watch Later' not shown — account may not be signed in", in: app)
-        }
-        XCTAssertTrue(
-            button.exists,
-            "'Save to Watch Later' context menu item must be visible for signed-in users")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
     }
 

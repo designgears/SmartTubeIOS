@@ -36,35 +36,7 @@ struct iCloudSyncManagerTests {
         #expect(decoded.iCloudSyncEnabled == true)
     }
 
-    @Test("AppSettings with iCloudSyncEnabled=false round-trips")
-    func appSettings_iCloudSyncEnabled_falseRoundTrip() throws {
-        let settings = AppSettings()  // default
-        let data = try JSONEncoder().encode(settings)
-        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
-        #expect(decoded.iCloudSyncEnabled == false)
-    }
-
     // MARK: - iCloudSyncManager.syncEnabled
-
-    @Test("iCloudSyncManager.syncEnabled is writable from non-actor context")
-    func syncManager_syncEnabled_isWritable() {
-        // This test runs in the test executor (non-isolated).
-        // nonisolated(unsafe) allows the write without actor hop.
-        iCloudSyncManager.shared.syncEnabled = false
-        #expect(iCloudSyncManager.shared.syncEnabled == false)
-        iCloudSyncManager.shared.syncEnabled = true
-        #expect(iCloudSyncManager.shared.syncEnabled == true)
-        // Reset to avoid state bleed into other tests.
-        iCloudSyncManager.shared.syncEnabled = false
-    }
-
-    @Test("iCloudSyncManager.push is a no-op when syncEnabled == false")
-    func syncManager_push_noOpWhenDisabled() async {
-        iCloudSyncManager.shared.syncEnabled = false
-        // Pushing any Codable value must not crash when sync is disabled.
-        await iCloudSyncManager.shared.push(.subscriptions, [String: String]())
-        // No assertion needed — absence of crash/exception is the pass criterion.
-    }
 
     @Test("iCloudSyncManager.pull returns nil when key absent from KV store")
     func syncManager_pull_nilForAbsentKey() async {

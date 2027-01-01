@@ -46,26 +46,6 @@ final class PlayerMoreMenuDuplicationUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// When pills are visible (`controlsVisible == true`) the Quality row must
-    /// not appear in the overflow menu — it is already accessible via the pill.
-    func testQualityRowAbsentFromMoreMenuWhenControlsVisible() throws {
-        let app = launchApp(showControls: true)
-        defer { app.terminate() }
-
-        let menu = app.scrollViews["player.moreMenu.scrollView"].firstMatch
-        guard menu.waitForExistence(timeout: 20) else {
-            try captureAndSkip("More menu did not appear — network unavailable or video inaccessible", in: app)
-        }
-
-        // Give the menu a moment to fully render all rows.
-        _ = app.buttons["player.moreMenu.cancel"].firstMatch.waitForExistence(timeout: 5)
-
-        XCTAssertFalse(
-            app.buttons["player.moreMenu.qualityRow"].firstMatch.exists,
-            "Quality row must NOT appear in the overflow menu when fullscreen pills are visible (task #217)"
-        )
-    }
-
     /// When controls are hidden (`controlsVisible == false`) the Quality row
     /// must appear in the overflow menu so the user can still access quality settings.
     func testQualityRowPresentInMoreMenuWhenControlsHidden() throws {

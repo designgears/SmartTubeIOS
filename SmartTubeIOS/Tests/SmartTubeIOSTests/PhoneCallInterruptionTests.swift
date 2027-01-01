@@ -27,28 +27,6 @@ struct PhoneCallInterruptionFlagTests {
         #expect(vm.isHandlingAudioInterruption == false)
         #expect(vm.wasPlayingBeforeInterruption == false)
     }
-
-    @Test("playerWentSilent ignores a rate-drop caused by an audio interruption pause")
-    func playerWentSilentIgnoresInterruptionPause() {
-        let isPlaying = true
-        let isSwappingItem = false
-        let isHandlingAudioInterruption = true
-        let newRate: Float = 0
-
-        let playerWentSilent = newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption
-        #expect(playerWentSilent == false)
-    }
-
-    @Test("playerWentSilent still detects a real stall when not handling an interruption")
-    func playerWentSilentStillDetectsRealStall() {
-        let isPlaying = true
-        let isSwappingItem = false
-        let isHandlingAudioInterruption = false
-        let newRate: Float = 0
-
-        let playerWentSilent = newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption
-        #expect(playerWentSilent == true)
-    }
 }
 
 #if canImport(UIKit)
