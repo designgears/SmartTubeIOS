@@ -75,8 +75,12 @@ jobs:
         run: scripts/ci-stamp-sources.py
       - name: Placeholder secrets (fork-safe)
         run: cp -p SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
-      - name: Trust a restored build folder
-        run: defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+      # Xcode ignores a saved build if the inode numbers changed, or if the Metal toolchain (a separate
+      # download the app doesn't need) was ready in one build and not in the other.
+      - name: Let Xcode reuse a saved build
+        run: |
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          xcodebuild -deleteComponent metalToolchain || true
       - uses: actions/cache@v4
         with:
           path: ${{ env.SMARTTUBE_DERIVED_DATA }}
