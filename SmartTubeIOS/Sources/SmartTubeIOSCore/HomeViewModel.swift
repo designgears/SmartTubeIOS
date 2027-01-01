@@ -631,3 +631,11 @@ extension HomeViewModel {
         homeLog.notice("refreshInPlace: \(self.mergedVideos.count) videos, \(self.shortsVideos.count) shorts")
     }
 }
+
+extension HomeViewModel {
+    /// Waits for the load in flight and the Shorts preload it starts, if any.
+    func awaitPendingFetch() async {
+        await loadTask?.value
+        await shortsPreloadTask?.value
+    }
+}
